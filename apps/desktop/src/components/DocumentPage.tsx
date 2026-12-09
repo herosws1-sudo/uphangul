@@ -4,9 +4,7 @@ import {
   hwpToPx,
   orderRange,
   paragraphText,
-  type CharShape,
   type EditorState,
-  type Paragraph,
   type Position,
 } from '@kword/doc-model';
 import type { Result } from '@kword/shared';
@@ -31,11 +29,8 @@ import {
   selectedText,
   typeText,
 } from '../state/editing';
+import { OpaqueView, ParagraphView } from './BlockView';
 import { ContextMenu } from './ContextMenu';
-
-/** Fallbacks when a paragraph has no shape (HWPX sample defaults: 10pt, 160%). */
-const DEFAULT_CHAR_SIZE = 1000;
-const DEFAULT_LINE_SPACING = 160;
 
 const MOVES: Readonly<Record<string, CaretMove>> = {
   ArrowLeft: 'left',
@@ -44,56 +39,6 @@ const MOVES: Readonly<Record<string, CaretMove>> = {
   ArrowDown: 'down',
   Home: 'lineStart',
   End: 'lineEnd',
-};
-
-const charStyle = (shape: CharShape | undefined, zoom: number): CSSProperties =>
-  shape
-    ? {
-        fontFamily: `'${shape.fontFace}', var(--kw-font-doc)`,
-        fontSize: `${hwpToPx(shape.size, zoom)}px`,
-        fontWeight: shape.bold ? 700 : 400,
-        fontStyle: shape.italic ? 'italic' : 'normal',
-        textDecoration:
-          [shape.underline ? 'underline' : '', shape.strike ? 'line-through' : ''].join(' ').trim() || 'none',
-        color: shape.color,
-      }
-    : {};
-
-interface Segment {
-  readonly start: number;
-  readonly text: string;
-  readonly style: CSSProperties;
-  readonly selected: boolean;
-}
-
-/** Cut runs at selection edges so the selection can be painted. */
-const segmentsOf = (
-  p: Paragraph,
-  shapes: Readonly<Record<string, CharShape>>,
-  zoom: number,
-  selStart: number,
-  selEnd: number,
-): Segment[] => {
-  const out: Segment[] = [];
-  let pos = 0;
-  for (const run of p.runs) {
-    const cuts = [0, run.text.length, selStart - pos, selEnd - pos]
-      .filter((c) => c >= 0 && c <= run.text.length)
-      .sort((a, b) => a - b);
-    for (let i = 0; i < cuts.length - 1; i++) {
-      const a = cuts[i] ?? 0;
-      const b = cuts[i + 1] ?? 0;
-      if (a === b) continue;
-      out.push({
-        start: pos + a,
-        text: run.text.slice(a, b),
-        style: charStyle(shapes[run.charShape], zoom),
-        selected: pos + a >= selStart && pos + b <= selEnd,
-      });
-    }
-    pos += run.text.length;
-  }
-  return out;
 };
 
 /** Find the model position under the pointer from the DOM text layout. */
@@ -160,6 +105,14 @@ export function DocumentPage() {
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // One pass over the DOM: a selector query per block would make layout quadratic in document size.
+    const measured = new Map<string, number>();
+    for (const el of canvas.querySelectorAll<HTMLElement>('[data-section][data-block]')) {
+      measured.set(
+        `${el.dataset['section'] ?? ''}:${el.dataset['block'] ?? ''}`,
+        el.getBoundingClientRect().height,
+      );
+    }
     const next = state.doc.sections.map((section, si) => {
       const { page } = section;
       const height = page.landscape ? page.width : page.height;
@@ -167,13 +120,12 @@ export function DocumentPage() {
         hwp(height - page.margins.top - page.margins.header - page.margins.bottom - page.margins.footer),
         zoom,
       );
-      const heights = section.blocks.map((_, bi) => {
-        const el = canvas.querySelector<HTMLElement>(`[data-section="${si}"][data-block="${bi}"]`);
-        return el ? el.getBoundingClientRect().height : 0;
-      });
+      const heights = section.blocks.map((_, bi) => measured.get(`${si}:${bi}`) ?? 0);
       const breaks = section.blocks.map((b) => b.kind === 'paragraph' && b.pageBreakBefore);
       return paginate(heights, breaks, body);
     });
+    // Measure-then-update is the intended use of a layout effect; samePages stops the loop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!samePages(next, layout)) setLayout(next);
   }, [state.doc, zoom, layout]);
 
@@ -253,78 +205,30 @@ export function DocumentPage() {
   const renderBlock = (si: number, bi: number) => {
     const block = state.doc.sections[si]?.blocks[bi];
     if (!block) return null;
-    if (block.kind === 'opaque')
-      return (
-        <div
-          key={block.id}
-          className="kw-opaque"
-          data-section={si}
-          data-block={bi}
-          title="아직 편집할 수 없는 개체입니다. 저장할 때 원래대로 보존됩니다."
-        >
-          <span className="kw-opaque-label">{block.reason} · 읽기 전용</span>
-          {block.previewText && <span className="kw-opaque-text">{block.previewText}</span>}
-        </div>
-      );
-    const shape = state.doc.styles.paraShapes[block.paraShape];
-    const here: Position = { section: si, block: bi, offset: 0 };
+    if (block.kind === 'opaque') return <OpaqueView key={block.id} block={block} si={si} bi={bi} />;
     const len = paragraphText(block).length;
+    const here: Position = { section: si, block: bi, offset: 0 };
     const inSel =
       !collapsed(state.selection) &&
       comparePositions({ ...here, offset: len }, selFrom) >= 0 &&
       comparePositions(here, selTo) <= 0;
-    const selStart = inSel ? (selFrom.section === si && selFrom.block === bi ? selFrom.offset : 0) : -1;
-    const selEnd = inSel ? (selTo.section === si && selTo.block === bi ? selTo.offset : len) : -1;
-    const caretHere = state.selection.head.section === si && state.selection.head.block === bi;
-    const segments = segmentsOf(block, state.doc.styles.charShapes, zoom, selStart, selEnd);
-    const caretOffset = state.selection.head.offset;
-    const before = segments.filter((s) => s.start < caretOffset);
-    const after = segments.filter((s) => s.start >= caretOffset);
-    const renderSeg = (s: Segment, text = s.text, start = s.start) => (
-      <span key={start} data-start={start} style={s.style} className={s.selected ? 'kw-sel' : undefined}>
-        {text}
-      </span>
-    );
-    const firstRun = block.runs[0];
-    const firstShape = firstRun ? state.doc.styles.charShapes[firstRun.charShape] : undefined;
-    const lineSpacing = shape?.lineSpacingPercent ?? DEFAULT_LINE_SPACING;
+    const caretHere = !printing && state.selection.head.section === si && state.selection.head.block === bi;
+    // Only the caret paragraph and selected paragraphs get non-default props, so memoised
+    // paragraphs elsewhere skip re-rendering on each keystroke.
     return (
-      <p
+      <ParagraphView
         key={block.id}
-        data-section={si}
-        data-block={bi}
-        data-length={len}
-        className="kw-para"
-        style={{
-          textAlign: shape?.align ?? 'justify',
-          lineHeight: `${lineSpacing}%`,
-          minHeight: `${hwpToPx(firstShape?.size ?? hwp(DEFAULT_CHAR_SIZE), zoom) * (lineSpacing / 100)}px`,
-          paddingTop: shape ? px(shape.spaceBefore) : 0,
-          paddingBottom: shape ? px(shape.spaceAfter) : 0,
-          paddingLeft: shape ? px(shape.marginLeft) : 0,
-          paddingRight: shape ? px(shape.marginRight) : 0,
-          textIndent: shape ? px(shape.indentFirstLine) : 0,
-          ...charStyle(firstShape, zoom),
-        }}
-      >
-        {caretHere && !printing ? (
-          <>
-            {before.map((s) => {
-              const end = s.start + s.text.length;
-              if (end <= caretOffset) return renderSeg(s);
-              return renderSeg(s, s.text.slice(0, caretOffset - s.start));
-            })}
-            {composition !== '' && <span className="kw-composition">{composition}</span>}
-            <span className="kw-caret" data-visible={focused} aria-hidden="true" />
-            {before
-              .filter((s) => s.start + s.text.length > caretOffset)
-              .map((s) => renderSeg(s, s.text.slice(caretOffset - s.start), caretOffset))}
-            {after.map((s) => renderSeg(s))}
-          </>
-        ) : (
-          segments.map((s) => renderSeg(s))
-        )}
-      </p>
+        block={block}
+        si={si}
+        bi={bi}
+        styles={state.doc.styles}
+        zoom={zoom}
+        selStart={inSel ? (selFrom.section === si && selFrom.block === bi ? selFrom.offset : 0) : -1}
+        selEnd={inSel ? (selTo.section === si && selTo.block === bi ? selTo.offset : len) : -1}
+        caretOffset={caretHere ? state.selection.head.offset : -1}
+        composition={caretHere ? composition : ''}
+        focused={caretHere && focused}
+      />
     );
   };
 

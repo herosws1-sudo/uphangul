@@ -132,7 +132,7 @@ describe('document tabs and context menu', () => {
       });
     });
     fireEvent.click(screen.getAllByRole('button', { name: '진하게' })[0] as HTMLElement);
-    fireEvent.click(screen.getByRole('button', { name: '새 문서 닫기' }));
+    fireEvent.keyDown(screen.getByRole('tab', { name: /새 문서/ }), { key: 'Delete' });
     const dialog = screen.getByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
     expect(store.getState().tabs).toHaveLength(1);

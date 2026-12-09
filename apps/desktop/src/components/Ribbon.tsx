@@ -90,17 +90,19 @@ const GROUPS: readonly { readonly name: string; readonly ids: readonly string[] 
 
 export function Ribbon() {
   return (
-    <div className="kw-ribbon" role="toolbar" aria-label="리본">
-      {GROUPS.map((g) => (
-        <div className="kw-ribbon-group" role="group" aria-label={g.name} key={g.name}>
-          <div className="kw-ribbon-row">
-            {g.ids.map((id) => (
-              <CommandButton id={id} key={id} />
-            ))}
+    <section className="kw-ribbon" aria-label="리본">
+      <div className="kw-ribbon-bar" role="toolbar" aria-label="서식 도구">
+        {GROUPS.map((g) => (
+          <div className="kw-ribbon-group" role="group" aria-label={g.name} key={g.name}>
+            <div className="kw-ribbon-row">
+              {g.ids.map((id) => (
+                <CommandButton id={id} key={id} />
+              ))}
+            </div>
+            <div className="kw-ribbon-group-name">{g.name}</div>
           </div>
-          <div className="kw-ribbon-group-name">{g.name}</div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </section>
   );
 }

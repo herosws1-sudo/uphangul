@@ -41,3 +41,9 @@ DoD(CLAUDE.md) 충족 + 해당 테스트 통과 기록. 실행하지 않은 테�
 | 적용 | `apps/desktop/src/state/aiApply.test.ts`: 바꾸기/삽입이 실행 취소 1단계, 요청 후 문서 변경 시 차단 | — |
 | 패널 | `apps/desktop/src/components/aiPanel.test.tsx`(가짜 공급자): 키 저장, 동의 전 요청 0건, 보낼 내용 표시, 미리보기→바꾸기→실행 취소, 오류 한국어 표시 | — |
 | Rust | `src-tauri/src/ai.rs` 단위 테스트(Windows CI): 본문 형식(적응형 사고·effort·fallbacks, temperature·budget_tokens 없음), 상태 코드 매핑, 거절·대체 응답 해석 | 실제 키로 요청 1회, 자격 증명 관리자에 "ai.kword.desktop" 항목 생성·삭제 확인 |
+
+## 7. 성능·접근성 (7단계)
+- 접근성: `apps/desktop/src/components/a11y.test.tsx`가 axe-core 4.14.1로 메인 창·AI 패널·쪽 설정 대화상자·열린 메뉴를 검사(위반 0건이어야 통과). jsdom에는 레이아웃이 없어 색 대비·터치 대상 크기 규칙은 끔 — 디자인 토큰 대비는 DESIGN_SYSTEM.md 기준. 발견·수정: 리본·문서 탭이 랜드마크 밖(region), 탭 목록 안의 닫기 버튼(aria-required-children) → 닫기 버튼은 마우스 전용으로 하고 탭에서 Delete·Ctrl+W로 닫기.
+- 성능(자동): `packages/hwpx/src/perf.test.ts` — 6,000문단 저장·열기·편집. 로컬(Linux 컨테이너, Node 22) 측정: 저장 160ms, 열기 190ms, 문자 삽입 0.27ms. 상한 4초/4초/50ms(규모가 한 자릿수 이상 나빠지는 회귀만 잡음).
+- 성능(브라우저 측정, Chromium, 3,000문단·150쪽 HWPX): 수정 전 키 입력당 약 218ms → 수정 후 약 32ms(Playwright 왕복 포함). 열기~150쪽 표시 약 0.9초. 원인: 키 입력마다 모든 문단 재렌더링, 블록마다 DOM 선택자 조회(문서 크기의 제곱). 수정: 문단 컴포넌트 메모화(`BlockView.tsx`), 한 번의 DOM 순회로 높이 측정.
+- 알려진 한계: 키 입력마다 모든 블록 높이를 다시 읽음(문서 크기에 비례). 1만 문단 이상에서는 화면 밖 쪽 가상화가 필요할 수 있음 — 측정 후 결정.

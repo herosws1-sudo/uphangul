@@ -317,9 +317,11 @@ body {
   color: var(--kw-muted);
   font-size: var(--kw-fs-caption);
 }
-.kw-ribbon {
+.kw-ribbon-bar {
   display: flex;
   gap: var(--kw-space-1);
+}
+.kw-ribbon {
   padding: var(--kw-space-1) var(--kw-space-2);
   background: var(--kw-chrome);
   border-bottom: 1px solid var(--kw-line);

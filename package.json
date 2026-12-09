@@ -16,25 +16,27 @@
     "test:watch": "vitest",
     "build": "pnpm --filter @kword/desktop build",
     "dev": "pnpm --filter @kword/desktop dev",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "audit": "pnpm audit --audit-level moderate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
-    "@testing-library/dom": "latest",
-    "@testing-library/react": "latest",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.7",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^10.16.0",
-    "eslint-plugin-react-hooks": "latest",
-    "globals": "latest",
-    "jsdom": "latest",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
     "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.75.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "axe-core": "^4.14.1"
   },
   "type": "module"
 }

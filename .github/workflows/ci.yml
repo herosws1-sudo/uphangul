@@ -44,6 +44,21 @@ jobs:
           python3 -m pip install --quiet python-hwpx==7.3.1
           python3 packages/hwpx/fixtures/verify_with_python_hwpx.py "$RUNNER_TEMP/hwpx-out"
 
+  audit:
+    # Known-vulnerability check of locked dependencies (npm registry advisories and RustSec).
+    name: dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: pnpm audit --audit-level moderate
+      - run: cargo install cargo-audit --locked --version 0.23.0
+      - run: cargo audit --file apps/desktop/src-tauri/Cargo.lock
+
   desktop-windows:
     # Tauri needs WebView2 (built into Windows 10/11) and WiX for MSI, so the desktop host is
     # built and linted only on Windows. Bundles are unsigned until a code-signing certificate exists.

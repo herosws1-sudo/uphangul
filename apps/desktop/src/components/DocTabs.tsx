@@ -12,12 +12,12 @@ export function DocTabs() {
   const { isModified, switchTab, closeTab } = store.getState();
 
   return (
-    <div className="kw-doctabs">
+    <section className="kw-doctabs" aria-label="문서 탭">
       <div className="kw-doctab-list" role="tablist" aria-label="열린 문서">
         {tabs.map((t, i) => {
           const modified = isModified(t.id);
           return (
-            <div className="kw-doctab" data-active={t.id === active} key={t.id}>
+            <div className="kw-doctab" role="presentation" data-active={t.id === active} key={t.id}>
               <button
                 type="button"
                 role="tab"
@@ -31,6 +31,12 @@ export function DocTabs() {
                   focusEditor();
                 }}
                 onKeyDown={(e) => {
+                  if (e.key === 'Delete') {
+                    e.preventDefault();
+                    const r = closeTab(t.id);
+                    if (!r.ok) store.getState().notify('문서를 닫지 못했습니다.', 'error');
+                    return;
+                  }
                   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
                   e.preventDefault();
                   const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
@@ -46,11 +52,14 @@ export function DocTabs() {
                   </span>
                 )}
               </button>
+              {/* Mouse shortcut only: a button inside a tablist breaks the tab pattern for screen readers,
+                  which close the tab with Delete on the tab, Ctrl+W or the File menu instead. */}
               <button
                 type="button"
                 className="kw-doctab-close"
-                aria-label={`${t.title} 닫기`}
-                title="닫기"
+                tabIndex={-1}
+                aria-hidden="true"
+                title={`${t.title} 닫기 (Ctrl+W)`}
                 onClick={() => {
                   const r = closeTab(t.id);
                   if (!r.ok) store.getState().notify('문서를 닫지 못했습니다.', 'error');
@@ -71,6 +80,6 @@ export function DocTabs() {
       >
         +
       </button>
-    </div>
+    </section>
   );
 }
