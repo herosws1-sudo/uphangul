@@ -1,0 +1,142 @@
+/* Design tokens — values from docs/DESIGN_SYSTEM.md §2–§5. Change them there first. */
+:root,
+[data-kw-theme='light'] {
+  --kw-bg: #e9ecef;
+  --kw-chrome: #f4f5f7;
+  --kw-chrome2: #e9ecef;
+  --kw-surface: #ffffff;
+  --kw-canvas: #dce0e5;
+  --kw-line: #d5d9df;
+  --kw-line2: #8a929c;
+  --kw-text: #1a1d21;
+  --kw-text2: #454c55;
+  --kw-muted: #5c6470;
+  --kw-primary: #1f4fbf;
+  --kw-on-primary: #ffffff;
+  --kw-sel: #e6edfb;
+  --kw-ai: #b4461c;
+  --kw-ok: #1d7a4c;
+  --kw-warn: #965a00;
+  --kw-err: #b3302a;
+  --kw-dis: #9aa1aa;
+  --kw-hover: rgba(26, 29, 33, 0.06);
+  --kw-press: rgba(26, 29, 33, 0.11);
+  /* The page stays white in both themes to match print output. */
+  --kw-page: #ffffff;
+  --kw-page-text: #000000;
+  /* Text selection on the white page (both themes). */
+  --kw-page-sel: #b9cdf5;
+
+  --kw-font-ui: 'Noto Sans KR', 'Pretendard', 'Malgun Gothic', sans-serif;
+  --kw-font-doc: 'Noto Serif KR', serif;
+  --kw-fs-caption: 11px;
+  --kw-fs-body: 12px;
+  --kw-fs-panel-title: 13px;
+  --kw-fs-dialog: 14px;
+
+  --kw-space-1: 4px;
+  --kw-space-2: 8px;
+  --kw-space-3: 12px;
+  --kw-space-4: 16px;
+  --kw-space-6: 24px;
+
+  --kw-h-chip: 20px;
+  --kw-h-ribbon-sm: 22px;
+  --kw-h-input: 26px;
+  --kw-h-menu-item: 28px;
+  --kw-h-dialog-btn: 30px;
+
+  --kw-titlebar: 40px;
+  --kw-ribbon-tabs: 31px;
+  --kw-ribbon: 94px;
+  --kw-doctabs: 32px;
+  --kw-left-panel: 232px;
+  --kw-right-panel: 312px;
+  --kw-statusbar: 26px;
+
+  --kw-radius-chip: 3px;
+  --kw-radius-control: 4px;
+  --kw-radius-menu: 6px;
+  --kw-radius-dialog: 8px;
+
+  --kw-shadow-page: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.08);
+  --kw-shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.1);
+  color-scheme: light;
+}
+
+[data-kw-theme='dark'] {
+  --kw-bg: #16181b;
+  --kw-chrome: #1f2226;
+  --kw-chrome2: #23272c;
+  --kw-surface: #23272c;
+  --kw-canvas: #121417;
+  --kw-line: #343a41;
+  --kw-line2: #6b727c;
+  --kw-text: #e6e8eb;
+  --kw-text2: #b4bac2;
+  --kw-muted: #959ca6;
+  --kw-primary: #7fa3f5;
+  --kw-on-primary: #0f1a33;
+  --kw-sel: rgba(127, 163, 245, 0.16);
+  --kw-ai: #f0956b;
+  --kw-dis: #5d646d;
+  --kw-hover: rgba(255, 255, 255, 0.06);
+  --kw-press: rgba(255, 255, 255, 0.11);
+  color-scheme: dark;
+}
+
+/* Zero-specificity reset so component classes always win (DESIGN_SYSTEM §8, iteration 1). */
+:where(.kw) :where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+.kw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kw-space-1);
+  height: var(--kw-h-dialog-btn);
+  padding: 0 var(--kw-space-3);
+  border: 1px solid var(--kw-line2);
+  border-radius: var(--kw-radius-control);
+  background: var(--kw-surface);
+  color: var(--kw-text);
+  font-size: var(--kw-fs-body);
+  cursor: pointer;
+}
+.kw-btn:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 100px var(--kw-hover);
+}
+.kw-btn:active:not(:disabled) {
+  box-shadow: inset 0 0 0 100px var(--kw-press);
+}
+.kw-btn:focus-visible {
+  outline: 2px solid var(--kw-primary);
+  outline-offset: 1px;
+}
+.kw-btn:disabled {
+  color: var(--kw-dis);
+  cursor: default;
+}
+.kw-btn--primary {
+  background: var(--kw-primary);
+  border-color: var(--kw-primary);
+  color: var(--kw-on-primary);
+}
+.kw-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.kw-btn--icon {
+  width: var(--kw-h-ribbon-sm);
+  height: var(--kw-h-ribbon-sm);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.kw-btn[aria-pressed='true'] {
+  background: var(--kw-sel);
+  color: var(--kw-primary);
+}

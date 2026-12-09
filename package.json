@@ -1,0 +1,39 @@
+{
+  "name": "k-word-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "K-Word AI — AI-native Korean word processor with HWPX support",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "pnpm --filter @kword/desktop build",
+    "dev": "pnpm --filter @kword/desktop dev",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.16.0",
+    "typescript-eslint": "^8.75.0",
+    "eslint-plugin-react-hooks": "latest",
+    "prettier": "^3.10.2",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2",
+    "jsdom": "latest",
+    "@testing-library/react": "latest",
+    "@testing-library/dom": "latest",
+    "globals": "latest",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@types/react": "latest",
+    "@types/react-dom": "latest"
+  },
+  "type": "module"
+}

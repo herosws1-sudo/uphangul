@@ -1,0 +1,160 @@
+import { CommandRegistry } from '@kword/app';
+import {
+  applyCharFormat,
+  orderRange,
+  rangeHasCharFlag,
+  setAlignment,
+  type Alignment,
+  type EditorState,
+} from '@kword/doc-model';
+import { err, ok, type AppError, type Result } from '@kword/shared';
+import { collapsed } from './state/caret';
+import type { AppStore } from './state/store';
+
+type CharFlag = 'bold' | 'italic' | 'underline';
+
+const toggleCharFlag =
+  (flag: CharFlag) =>
+  (store: AppStore): Result<void> => {
+    const { history, edit } = store.getState();
+    const { selection } = history.present;
+    if (collapsed(selection)) return err('INVALID_ARGUMENT', 'NO_RANGE');
+    const value = !rangeHasCharFlag(history.present.doc, selection.anchor, selection.head, flag);
+    return edit((s: EditorState) => {
+      const r = applyCharFormat(s.doc, s.selection.anchor, s.selection.head, { [flag]: value });
+      return r.ok ? ok({ ...s, doc: r.value }) : r;
+    });
+  };
+
+const align =
+  (alignment: Alignment) =>
+  (store: AppStore): Result<void> =>
+    store.getState().edit((s) => {
+      const [from, to] = orderRange(s.selection.anchor, s.selection.head);
+      const r = setAlignment(s.doc, from.section, from.block, to.block, alignment);
+      return r.ok ? ok({ ...s, doc: r.value }) : r;
+    });
+
+const currentAlignment = (store: AppStore): Alignment | undefined => {
+  const { doc, selection } = store.getState().history.present;
+  const block = doc.sections[selection.head.section]?.blocks[selection.head.block];
+  return block?.kind === 'paragraph' ? doc.styles.paraShapes[block.paraShape]?.align : undefined;
+};
+
+/** A command whose feature is scheduled for a later phase: it says so instead of doing nothing. */
+const later =
+  (message: string) =>
+  (store: AppStore): Result<void> => {
+    store.getState().notify(message);
+    return ok(undefined);
+  };
+
+export const createCommands = (): Result<CommandRegistry<AppStore>> => {
+  const registry = new CommandRegistry<AppStore>();
+  const flag = (id: string, label: string, shortcut: string, f: CharFlag) =>
+    registry.register({
+      id,
+      label,
+      shortcut,
+      run: toggleCharFlag(f),
+      isActive: (s) => {
+        const { doc, selection } = s.getState().history.present;
+        return !collapsed(selection) && rangeHasCharFlag(doc, selection.anchor, selection.head, f);
+      },
+    });
+  const alignCommand = (id: string, label: string, a: Alignment) =>
+    registry.register({ id, label, run: align(a), isActive: (s) => currentAlignment(s) === a });
+
+  const results = [
+    flag('format.bold', '진하게', 'Ctrl+B', 'bold'),
+    flag('format.italic', '기울임', 'Ctrl+I', 'italic'),
+    flag('format.underline', '밑줄', 'Ctrl+U', 'underline'),
+    alignCommand('para.alignLeft', '왼쪽 정렬', 'left'),
+    alignCommand('para.alignCenter', '가운데 정렬', 'center'),
+    alignCommand('para.alignRight', '오른쪽 정렬', 'right'),
+    alignCommand('para.alignJustify', '양쪽 정렬', 'justify'),
+    registry.register({
+      id: 'edit.undo',
+      label: '실행 취소',
+      shortcut: 'Ctrl+Z',
+      isEnabled: (s) => s.getState().canUndo(),
+      run: (s) => {
+        s.getState().undo();
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'edit.redo',
+      label: '다시 실행',
+      shortcut: 'Ctrl+Y',
+      isEnabled: (s) => s.getState().canRedo(),
+      run: (s) => {
+        s.getState().redo();
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'view.zoomIn',
+      label: '확대',
+      shortcut: 'Ctrl+=',
+      run: (s) => {
+        s.getState().zoomBy(1);
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'view.zoomOut',
+      label: '축소',
+      shortcut: 'Ctrl+-',
+      run: (s) => {
+        s.getState().zoomBy(-1);
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'view.toggleTheme',
+      label: '다크 테마',
+      isActive: (s) => s.getState().theme === 'dark',
+      run: (s) => {
+        const { theme, setTheme } = s.getState();
+        setTheme(theme === 'dark' ? 'light' : 'dark');
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'file.open',
+      label: '열기',
+      shortcut: 'Ctrl+O',
+      run: later('HWPX 열기는 5단계(문서 엔진)에서 연결됩니다.'),
+    }),
+    registry.register({
+      id: 'file.save',
+      label: '저장',
+      shortcut: 'Ctrl+S',
+      run: later('HWPX 저장은 5단계(문서 엔진)에서 연결됩니다.'),
+    }),
+    registry.register({
+      id: 'ai.open',
+      label: 'Claude',
+      shortcut: 'Ctrl+J',
+      run: later('Claude 연동은 6단계에서 연결됩니다.'),
+    }),
+  ];
+  const failed = results.find((r) => !r.ok);
+  return failed && !failed.ok ? failed : ok(registry);
+};
+
+/** Korean, user-facing text for a command failure. Never includes document content. */
+export const describeError = (error: AppError): string => {
+  if (error.message === 'NO_RANGE') return '글자 범위를 먼저 선택하세요 (Shift + 방향키).';
+  switch (error.code) {
+    case 'COMMAND_DISABLED':
+      return '지금은 사용할 수 없는 명령입니다.';
+    case 'HWPX_UNSUPPORTED':
+      return '보존된 개체는 아직 편집할 수 없습니다.';
+    case 'LOSSY_SAVE_BLOCKED':
+      return '보존된 개체가 지워질 수 있어 작업을 막았습니다.';
+    default:
+      return `작업을 완료하지 못했습니다 (${error.code}).`;
+  }
+};
