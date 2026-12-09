@@ -8,9 +8,20 @@
   },
   "include": ["src", "vite.config.ts"],
   "references": [
-    { "path": "../../packages/shared" },
-    { "path": "../../packages/doc-model" },
-    { "path": "../../packages/app" },
-    { "path": "../../packages/ui" }
+    {
+      "path": "../../packages/shared"
+    },
+    {
+      "path": "../../packages/doc-model"
+    },
+    {
+      "path": "../../packages/app"
+    },
+    {
+      "path": "../../packages/ui"
+    },
+    {
+      "path": "../../packages/hwpx"
+    }
   ]
 }

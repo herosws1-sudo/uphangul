@@ -25,3 +25,11 @@
 
 ## 4. 완료 기준
 DoD(CLAUDE.md) 충족 + 해당 테스트 통과 기록. 실행하지 않은 테스트를 통과로 기록하지 않는다.
+
+## 5. HWPX 호환 검증 (5단계)
+| 항목 | 방법 | 상태 |
+|---|---|---|
+| 읽기·왕복·편집 저장 | `packages/hwpx/src/package.test.ts` (python-hwpx로 만든 표 포함 문서) | 자동 |
+| 독립 구현 교차 확인 | CI ubuntu: python-hwpx 7.3.1 `hwpx-validate-package`, `hwpx-validate`(OWPML 스키마), 텍스트·표 개수 | 자동 |
+| 악성 입력 | ZIP 폭탄, 경로 조작, DOCTYPE/엔티티, 깨진 XML, 잘못된 mimetype | 자동 |
+| 한컴오피스에서 열림 | 저장한 파일을 한컴오피스 한글에서 열어 내용·서식 확인 | **사용자 PC 필요** |

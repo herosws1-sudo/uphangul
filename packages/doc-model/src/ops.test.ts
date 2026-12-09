@@ -40,7 +40,13 @@ const withOpaque = (doc: KDocument, at: number): KDocument => ({
   ...doc,
   sections: doc.sections.map((s) => {
     const blocks = [...s.blocks];
-    blocks.splice(at, 0, { kind: 'opaque', id: newParagraphId(), rawXml: '<hp:tbl/>', reason: 'table' });
+    blocks.splice(at, 0, {
+      kind: 'opaque',
+      id: newParagraphId(),
+      rawXml: '<hp:tbl/>',
+      reason: 'table',
+      previewText: '',
+    });
     return { ...s, blocks };
   }),
 });
@@ -197,5 +203,34 @@ describe('normalizeRuns', () => {
         { kind: 'text', charShape: c, text: 'b' },
       ]),
     ).toEqual([{ kind: 'text', charShape: c, text: 'ab' }]);
+  });
+});
+
+describe('preserved paragraph controls', () => {
+  const withControls = (doc: KDocument, block: number): KDocument => ({
+    ...doc,
+    sections: doc.sections.map((s) => ({
+      ...s,
+      blocks: s.blocks.map((b, i) =>
+        i === block && b.kind === 'paragraph' ? { ...b, controls: ['<hp:run/>'] } : b,
+      ),
+    })),
+  });
+
+  it('keeps controls with the first half when splitting', () => {
+    const { doc } = unwrap(splitParagraph(withControls(docWith('abcd'), 0), pos(0, 2)));
+    expect(para(doc, 0).controls).toEqual(['<hp:run/>']);
+    expect(para(doc, 1).controls).toBeUndefined();
+  });
+
+  it('blocks merges that would drop a later paragraph with controls', () => {
+    const doc = withControls(docWith('ab', 'cd'), 1);
+    expect(deleteBackward(doc, pos(1, 0))).toMatchObject({
+      ok: false,
+      error: { code: 'LOSSY_SAVE_BLOCKED' },
+    });
+    // Merging into the paragraph that owns the controls is fine.
+    const first = withControls(docWith('ab', 'cd'), 0);
+    expect(texts(unwrap(deleteBackward(first, pos(1, 0))).doc)).toEqual(['abcd']);
   });
 });

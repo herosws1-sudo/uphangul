@@ -5,3 +5,4 @@ dist/
 coverage/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+packages/hwpx/src/template.ts

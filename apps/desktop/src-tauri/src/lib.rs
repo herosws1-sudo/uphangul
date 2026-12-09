@@ -1,11 +1,20 @@
 //! Desktop host for K-Word AI (ADR 0001).
 //!
-//! This increment only opens the window that loads the web UI. File access, the HWPX codec bridge
-//! and the AI provider calls (ADR 0003, ADR 0005) are added as explicit commands in later phases,
-//! each with its own capability entry.
+//! The window loads the web UI. Native capabilities are exposed as a small set of explicit commands:
+//! document open/save through native dialogs (`files`). AI provider calls are added in phase 6.
+
+mod files;
 
 /// Builds and runs the Tauri application. Returns an error instead of panicking so `main` can
 /// report start-up failures.
 pub fn run() -> tauri::Result<()> {
-    tauri::Builder::default().run(tauri::generate_context!())
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(files::FileState::default())
+        .invoke_handler(tauri::generate_handler![
+            files::open_document,
+            files::take_document,
+            files::save_document
+        ])
+        .run(tauri::generate_context!())
 }

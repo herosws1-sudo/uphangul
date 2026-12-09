@@ -20,20 +20,21 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
-    "eslint": "^10.16.0",
-    "typescript-eslint": "^8.75.0",
-    "eslint-plugin-react-hooks": "latest",
-    "prettier": "^3.10.2",
-    "typescript": "5.9.3",
-    "vitest": "^5.1.2",
-    "jsdom": "latest",
-    "@testing-library/react": "latest",
     "@testing-library/dom": "latest",
+    "@testing-library/react": "latest",
+    "@types/node": "^22.20.7",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "latest",
     "globals": "latest",
+    "jsdom": "latest",
+    "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@types/react": "latest",
-    "@types/react-dom": "latest"
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   },
   "type": "module"
 }

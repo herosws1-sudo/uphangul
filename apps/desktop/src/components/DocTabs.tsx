@@ -25,7 +25,7 @@ export function DocTabs() {
                 aria-selected={t.id === active}
                 tabIndex={t.id === active ? 0 : -1}
                 className="kw-doctab-main"
-                title={t.fileName ?? t.title}
+                title={t.file?.name ?? t.title}
                 onClick={() => {
                   switchTab(t.id);
                   focusEditor();

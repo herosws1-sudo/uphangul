@@ -1,10 +1,23 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/shared" },
-    { "path": "packages/doc-model" },
-    { "path": "packages/app" },
-    { "path": "packages/ui" },
-    { "path": "apps/desktop" }
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "packages/doc-model"
+    },
+    {
+      "path": "packages/hwpx"
+    },
+    {
+      "path": "packages/app"
+    },
+    {
+      "path": "packages/ui"
+    },
+    {
+      "path": "apps/desktop"
+    }
   ]
 }

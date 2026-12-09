@@ -57,7 +57,7 @@ describe('desktop commands', () => {
     });
   });
 
-  it('zoom and theme commands change view state; later-phase commands explain themselves', () => {
+  it('zoom and theme commands change view state', () => {
     const { store, commands } = setup();
     commands.execute('view.zoomIn', store);
     expect(store.getState().zoom).toBe(1.1);
@@ -66,8 +66,6 @@ describe('desktop commands', () => {
     expect(store.getState().zoom).toBe(0.9);
     commands.execute('view.toggleTheme', store);
     expect(store.getState().theme).toBe('dark');
-    commands.execute('file.save', store);
-    expect(store.getState().toast?.text).toContain('5단계');
   });
 });
 

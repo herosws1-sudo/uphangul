@@ -34,7 +34,15 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+        env:
+          KW_HWPX_OUT: ${{ runner.temp }}/hwpx-out
       - run: pnpm build
+      # Independent check of the HWPX files the tests wrote: package structure, OWPML schema and
+      # text read back by python-hwpx (Apache-2.0), a separate implementation.
+      - if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install --quiet python-hwpx==7.3.1
+          python3 packages/hwpx/fixtures/verify_with_python_hwpx.py "$RUNNER_TEMP/hwpx-out"
 
   desktop-windows:
     # Tauri needs WebView2 (built into Windows 10/11) and WiX for MSI, so the desktop host is
@@ -54,6 +62,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: cargo clippy --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
       - run: pnpm --filter @kword/desktop tauri build
       - uses: actions/upload-artifact@v7
         with:

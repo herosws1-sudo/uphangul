@@ -9,15 +9,15 @@ const PREVIEW_CHARS = 40;
 export function LeftPanel() {
   const { store } = useServices();
   const { doc, selection } = useApp((s) => s.history.present);
-  const blocks = doc.sections[0]?.blocks ?? [];
+  const blocks = doc.sections.flatMap((s, section) => s.blocks.map((b, index) => ({ b, section, index })));
   return (
     <nav className="kw-panel kw-left" aria-label="문단 탐색">
       <h2 className="kw-panel-title">문단 탐색</h2>
       <p className="kw-panel-note">제목 스타일(개요)은 스타일 기능과 함께 추가됩니다.</p>
       <ol className="kw-nav-list">
-        {blocks.map((b, i) => {
-          const text = b.kind === 'paragraph' ? paragraphText(b) : `보존된 개체 (${b.reason})`;
-          const current = selection.head.block === i;
+        {blocks.map(({ b, section, index }, i) => {
+          const text = b.kind === 'paragraph' ? paragraphText(b) : `${b.reason} (읽기 전용)`;
+          const current = selection.head.section === section && selection.head.block === index;
           return (
             <li key={b.id}>
               <button
@@ -26,7 +26,7 @@ export function LeftPanel() {
                 aria-current={current ? 'location' : undefined}
                 disabled={b.kind !== 'paragraph'}
                 onClick={() => {
-                  store.getState().setSelection(caretAt({ section: 0, block: i, offset: 0 }));
+                  store.getState().setSelection(caretAt({ section, block: index, offset: 0 }));
                   focusEditor();
                 }}
               >

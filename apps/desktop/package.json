@@ -16,7 +16,9 @@
     "@kword/ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@kword/hwpx": "workspace:*"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",

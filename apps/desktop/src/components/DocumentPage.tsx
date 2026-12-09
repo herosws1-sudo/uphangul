@@ -12,6 +12,8 @@ import {
 import type { Result } from '@kword/shared';
 import {
   useCallback,
+  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -30,6 +32,10 @@ import {
   typeText,
 } from '../state/editing';
 import { ContextMenu } from './ContextMenu';
+
+/** Fallbacks when a paragraph has no shape (HWPX sample defaults: 10pt, 160%). */
+const DEFAULT_CHAR_SIZE = 1000;
+const DEFAULT_LINE_SPACING = 160;
 
 const MOVES: Readonly<Record<string, CaretMove>> = {
   ArrowLeft: 'left',
@@ -108,22 +114,82 @@ const positionFromPoint = (x: number, y: number, fallback: Position): Position =
   };
 };
 
+/** Page index for each block of a section, from measured block heights (paragraph-level breaking). */
+export const paginate = (
+  heights: readonly number[],
+  breaks: readonly boolean[],
+  bodyHeight: number,
+): number[][] => {
+  const pages: number[][] = [[]];
+  let used = 0;
+  heights.forEach((h, i) => {
+    const current = pages[pages.length - 1] ?? [];
+    const forced = breaks[i] === true && current.length > 0;
+    if (forced || (current.length > 0 && used + h > bodyHeight)) {
+      pages.push([i]);
+      used = h;
+    } else {
+      current.push(i);
+      used += h;
+    }
+  });
+  return pages;
+};
+
+const samePages = (a: readonly (readonly number[][])[], b: readonly (readonly number[][])[]) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 export function DocumentPage() {
   const { store, commands } = useServices();
   const state = useApp((s) => s.history.present);
   const zoom = useApp((s) => s.zoom);
+  const printing = useApp((s) => s.printing);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const composingRef = useRef(false);
   const [composition, setComposition] = useState('');
   const [focused, setFocused] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | undefined>(undefined);
   const closeMenu = useCallback(() => setMenu(undefined), []);
+  // Block indexes per page, per section. Starts as one page per section and is refined after layout.
+  const [layout, setLayout] = useState<number[][][]>([]);
 
-  const section = state.doc.sections[0];
-  if (!section) return null;
-  const { page } = section;
   const px = (v: number) => hwpToPx(hwp(v), zoom);
   const [selFrom, selTo] = orderRange(state.selection.anchor, state.selection.head);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const next = state.doc.sections.map((section, si) => {
+      const { page } = section;
+      const height = page.landscape ? page.width : page.height;
+      const body = hwpToPx(
+        hwp(height - page.margins.top - page.margins.header - page.margins.bottom - page.margins.footer),
+        zoom,
+      );
+      const heights = section.blocks.map((_, bi) => {
+        const el = canvas.querySelector<HTMLElement>(`[data-section="${si}"][data-block="${bi}"]`);
+        return el ? el.getBoundingClientRect().height : 0;
+      });
+      const breaks = section.blocks.map((b) => b.kind === 'paragraph' && b.pageBreakBefore);
+      return paginate(heights, breaks, body);
+    });
+    if (!samePages(next, layout)) setLayout(next);
+  }, [state.doc, zoom, layout]);
+
+  // Report the caret's page to the status bar.
+  useEffect(() => {
+    const { section, block } = state.selection.head;
+    let pageNo = 0;
+    let total = 0;
+    layout.forEach((pages, si) => {
+      pages.forEach((blocks) => {
+        total += 1;
+        if (si === section && blocks.includes(block)) pageNo = total;
+      });
+    });
+    if (total > 0) store.setState({ pageInfo: { current: Math.max(1, pageNo), total } });
+  }, [layout, state.selection.head, store]);
 
   const apply = (fn: (s: EditorState) => Result<EditorState>) => {
     const r = store.getState().edit(fn);
@@ -169,6 +235,7 @@ export function DocumentPage() {
   };
 
   const onMouseDown = (e: MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('.kw-page') === null) return;
     e.preventDefault();
     const current = store.getState().history.present.selection;
     if (e.button === 2) {
@@ -183,129 +250,155 @@ export function DocumentPage() {
     inputRef.current?.focus();
   };
 
-  const pageStyle: CSSProperties = {
-    width: px(page.width),
-    minHeight: px(page.height),
-    paddingLeft: px(page.margins.left),
-    paddingRight: px(page.margins.right),
-    paddingTop: px(page.margins.top + page.margins.header),
-    paddingBottom: px(page.margins.bottom + page.margins.footer),
+  const renderBlock = (si: number, bi: number) => {
+    const block = state.doc.sections[si]?.blocks[bi];
+    if (!block) return null;
+    if (block.kind === 'opaque')
+      return (
+        <div
+          key={block.id}
+          className="kw-opaque"
+          data-section={si}
+          data-block={bi}
+          title="아직 편집할 수 없는 개체입니다. 저장할 때 원래대로 보존됩니다."
+        >
+          <span className="kw-opaque-label">{block.reason} · 읽기 전용</span>
+          {block.previewText && <span className="kw-opaque-text">{block.previewText}</span>}
+        </div>
+      );
+    const shape = state.doc.styles.paraShapes[block.paraShape];
+    const here: Position = { section: si, block: bi, offset: 0 };
+    const len = paragraphText(block).length;
+    const inSel =
+      !collapsed(state.selection) &&
+      comparePositions({ ...here, offset: len }, selFrom) >= 0 &&
+      comparePositions(here, selTo) <= 0;
+    const selStart = inSel ? (selFrom.section === si && selFrom.block === bi ? selFrom.offset : 0) : -1;
+    const selEnd = inSel ? (selTo.section === si && selTo.block === bi ? selTo.offset : len) : -1;
+    const caretHere = state.selection.head.section === si && state.selection.head.block === bi;
+    const segments = segmentsOf(block, state.doc.styles.charShapes, zoom, selStart, selEnd);
+    const caretOffset = state.selection.head.offset;
+    const before = segments.filter((s) => s.start < caretOffset);
+    const after = segments.filter((s) => s.start >= caretOffset);
+    const renderSeg = (s: Segment, text = s.text, start = s.start) => (
+      <span key={start} data-start={start} style={s.style} className={s.selected ? 'kw-sel' : undefined}>
+        {text}
+      </span>
+    );
+    const firstRun = block.runs[0];
+    const firstShape = firstRun ? state.doc.styles.charShapes[firstRun.charShape] : undefined;
+    const lineSpacing = shape?.lineSpacingPercent ?? DEFAULT_LINE_SPACING;
+    return (
+      <p
+        key={block.id}
+        data-section={si}
+        data-block={bi}
+        data-length={len}
+        className="kw-para"
+        style={{
+          textAlign: shape?.align ?? 'justify',
+          lineHeight: `${lineSpacing}%`,
+          minHeight: `${hwpToPx(firstShape?.size ?? hwp(DEFAULT_CHAR_SIZE), zoom) * (lineSpacing / 100)}px`,
+          paddingTop: shape ? px(shape.spaceBefore) : 0,
+          paddingBottom: shape ? px(shape.spaceAfter) : 0,
+          paddingLeft: shape ? px(shape.marginLeft) : 0,
+          paddingRight: shape ? px(shape.marginRight) : 0,
+          textIndent: shape ? px(shape.indentFirstLine) : 0,
+          ...charStyle(firstShape, zoom),
+        }}
+      >
+        {caretHere && !printing ? (
+          <>
+            {before.map((s) => {
+              const end = s.start + s.text.length;
+              if (end <= caretOffset) return renderSeg(s);
+              return renderSeg(s, s.text.slice(0, caretOffset - s.start));
+            })}
+            {composition !== '' && <span className="kw-composition">{composition}</span>}
+            <span className="kw-caret" data-visible={focused} aria-hidden="true" />
+            {before
+              .filter((s) => s.start + s.text.length > caretOffset)
+              .map((s) => renderSeg(s, s.text.slice(caretOffset - s.start), caretOffset))}
+            {after.map((s) => renderSeg(s))}
+          </>
+        ) : (
+          segments.map((s) => renderSeg(s))
+        )}
+      </p>
+    );
   };
 
   return (
-    <div className="kw-canvas">
-      <div
-        className="kw-page"
-        style={pageStyle}
-        onMouseDown={onMouseDown}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setMenu({ x: e.clientX, y: e.clientY });
+    <div
+      className="kw-canvas"
+      ref={canvasRef}
+      onMouseDown={onMouseDown}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest('.kw-page') === null) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
+      <textarea
+        ref={inputRef}
+        className="kw-input-sink"
+        aria-label="문서 본문 입력"
+        aria-multiline="true"
+        autoCapitalize="off"
+        spellCheck={false}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={onKeyDown}
+        onCompositionStart={() => {
+          composingRef.current = true;
         }}
-        data-focused={focused}
-      >
-        <textarea
-          ref={inputRef}
-          className="kw-input-sink"
-          aria-label="문서 본문 입력"
-          aria-multiline="true"
-          autoCapitalize="off"
-          spellCheck={false}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onKeyDown={onKeyDown}
-          onCompositionStart={() => {
-            composingRef.current = true;
-          }}
-          onCompositionUpdate={(e) => setComposition(e.data)}
-          onCompositionEnd={() => {
-            composingRef.current = false;
-            commitInput();
-          }}
-          onChange={() => {
-            if (!composingRef.current) commitInput();
-          }}
-          onCopy={(e) => {
-            e.preventDefault();
-            e.clipboardData.setData('text/plain', selectedText(store.getState().history.present));
-          }}
-          onCut={(e) => {
-            e.preventDefault();
-            e.clipboardData.setData('text/plain', selectedText(store.getState().history.present));
-            apply(deleteSelection);
-          }}
-          onPaste={(e) => {
-            e.preventDefault();
-            const text = e.clipboardData.getData('text/plain');
-            if (text !== '') apply((s) => typeText(s, text));
-          }}
-        />
-        {section.blocks.map((block, bi) => {
-          if (block.kind === 'opaque')
-            return (
-              <div key={block.id} className="kw-opaque" title={block.reason}>
-                보존된 개체 ({block.reason})
-              </div>
-            );
-          const shape = state.doc.styles.paraShapes[block.paraShape];
-          const here: Position = { section: 0, block: bi, offset: 0 };
-          const len = paragraphText(block).length;
-          const inSel =
-            comparePositions({ ...here, offset: len }, selFrom) >= 0 && comparePositions(here, selTo) <= 0;
-          const selStart = inSel ? (selFrom.block === bi ? selFrom.offset : 0) : -1;
-          const selEnd = inSel ? (selTo.block === bi ? selTo.offset : len) : -1;
-          const caretHere = state.selection.head.block === bi;
-          const segments = segmentsOf(block, state.doc.styles.charShapes, zoom, selStart, selEnd);
-          const caretOffset = state.selection.head.offset;
-          const before = segments.filter((s) => s.start < caretOffset);
-          const after = segments.filter((s) => s.start >= caretOffset);
-          const renderSeg = (s: Segment, text = s.text, start = s.start) => (
-            <span
-              key={start}
-              data-start={start}
-              style={s.style}
-              className={s.selected && !collapsed(state.selection) ? 'kw-sel' : undefined}
-            >
-              {text}
-            </span>
-          );
-          const firstRun = block.runs[0];
-          const firstShape = firstRun ? state.doc.styles.charShapes[firstRun.charShape] : undefined;
-          return (
-            <p
-              key={block.id}
-              data-section={0}
-              data-block={bi}
-              data-length={len}
-              className="kw-para"
-              style={{
-                textAlign: shape?.align ?? 'justify',
-                lineHeight: `${shape?.lineSpacingPercent ?? 160}%`,
-                minHeight: `${hwpToPx(firstShape?.size ?? hwp(1000), zoom) * ((shape?.lineSpacingPercent ?? 160) / 100)}px`,
-                ...charStyle(firstShape, zoom),
-              }}
-            >
-              {caretHere ? (
-                <>
-                  {before.map((s) => {
-                    const end = s.start + s.text.length;
-                    if (end <= caretOffset) return renderSeg(s);
-                    return renderSeg(s, s.text.slice(0, caretOffset - s.start));
-                  })}
-                  {composition !== '' && <span className="kw-composition">{composition}</span>}
-                  <span className="kw-caret" data-visible={focused} aria-hidden="true" />
-                  {before
-                    .filter((s) => s.start + s.text.length > caretOffset)
-                    .map((s) => renderSeg(s, s.text.slice(caretOffset - s.start), caretOffset))}
-                  {after.map((s) => renderSeg(s))}
-                </>
-              ) : (
-                segments.map((s) => renderSeg(s))
-              )}
-            </p>
-          );
-        })}
-      </div>
+        onCompositionUpdate={(e) => setComposition(e.data)}
+        onCompositionEnd={() => {
+          composingRef.current = false;
+          commitInput();
+        }}
+        onChange={() => {
+          if (!composingRef.current) commitInput();
+        }}
+        onCopy={(e) => {
+          e.preventDefault();
+          e.clipboardData.setData('text/plain', selectedText(store.getState().history.present));
+        }}
+        onCut={(e) => {
+          e.preventDefault();
+          e.clipboardData.setData('text/plain', selectedText(store.getState().history.present));
+          apply(deleteSelection);
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          const text = e.clipboardData.getData('text/plain');
+          if (text !== '') apply((s) => typeText(s, text));
+        }}
+      />
+      {state.doc.sections.map((section, si) => {
+        const { page } = section;
+        const [w, h] = page.landscape ? [page.height, page.width] : [page.width, page.height];
+        const pageStyle: CSSProperties = {
+          width: px(w),
+          height: px(h),
+          paddingLeft: px(page.margins.left + page.margins.gutter),
+          paddingRight: px(page.margins.right),
+          paddingTop: px(page.margins.top + page.margins.header),
+          paddingBottom: px(page.margins.bottom + page.margins.footer),
+        };
+        const pages = layout[si] ?? [section.blocks.map((_, i) => i)];
+        return pages.map((blocks, pi) => (
+          <div
+            className="kw-page"
+            style={pageStyle}
+            data-focused={focused}
+            key={`${si}-${pi}`}
+            aria-label={`${si + 1}구역 ${pi + 1}쪽`}
+          >
+            {blocks.map((bi) => renderBlock(si, bi))}
+          </div>
+        ));
+      })}
       {menu && <ContextMenu x={menu.x} y={menu.y} onClose={closeMenu} />}
     </div>
   );

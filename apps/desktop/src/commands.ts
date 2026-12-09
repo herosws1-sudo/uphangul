@@ -1,7 +1,6 @@
 import { CommandRegistry } from '@kword/app';
 import {
   applyCharFormat,
-  createEmptyDocument,
   orderRange,
   ptToHwp,
   rangeHasCharFlag,
@@ -11,9 +10,10 @@ import {
   type EditorState,
 } from '@kword/doc-model';
 import { err, ok, type AppError, type Result } from '@kword/shared';
-import { caretAt, collapsed } from './state/caret';
-
-const START = { section: 0, block: 0, offset: 0 } as const;
+import { newDocument, openDocumentFile, saveDocumentFile } from './documentIO';
+import { defaultFileService, type FileService } from './files';
+import { printDocument } from './print';
+import { collapsed } from './state/caret';
 import type { AppStore } from './state/store';
 
 type CharFlag = 'bold' | 'italic' | 'underline';
@@ -46,15 +46,9 @@ const currentAlignment = (store: AppStore): Alignment | undefined => {
   return block?.kind === 'paragraph' ? doc.styles.paraShapes[block.paraShape]?.align : undefined;
 };
 
-/** A command whose feature is scheduled for a later phase: it says so instead of doing nothing. */
-const later =
-  (message: string) =>
-  (store: AppStore): Result<void> => {
-    store.getState().notify(message);
-    return ok(undefined);
-  };
-
-export const createCommands = (): Result<CommandRegistry<AppStore>> => {
+export const createCommands = (
+  files: FileService = defaultFileService(),
+): Result<CommandRegistry<AppStore>> => {
   const registry = new CommandRegistry<AppStore>();
   const flag = (id: string, label: string, shortcut: string, f: CharFlag) =>
     registry.register({
@@ -130,20 +124,45 @@ export const createCommands = (): Result<CommandRegistry<AppStore>> => {
       id: 'file.open',
       label: '열기',
       shortcut: 'Ctrl+O',
-      run: later('HWPX 열기는 5단계(문서 엔진)에서 연결됩니다.'),
+      run: (s) => {
+        void openDocumentFile(s, files);
+        return ok(undefined);
+      },
     }),
     registry.register({
       id: 'file.save',
       label: '저장',
       shortcut: 'Ctrl+S',
-      run: later('HWPX 저장은 5단계(문서 엔진)에서 연결됩니다.'),
+      run: (s) => {
+        void saveDocumentFile(s, files, false);
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'file.saveAs',
+      label: '다른 이름으로 저장…',
+      shortcut: 'Ctrl+Shift+S',
+      run: (s) => {
+        void saveDocumentFile(s, files, true);
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'file.print',
+      label: '인쇄 / PDF로 저장…',
+      shortcut: 'Ctrl+P',
+      run: (s) => {
+        printDocument(s);
+        return ok(undefined);
+      },
     }),
     registry.register({
       id: 'file.new',
       label: '새 문서',
       shortcut: 'Ctrl+N',
       run: (s) => {
-        s.getState().openDocument({ doc: createEmptyDocument(), selection: caretAt(START) });
+        const fresh = newDocument();
+        s.getState().openDocument(fresh.state, fresh.source ? { source: fresh.source } : {});
         return ok(undefined);
       },
     }),

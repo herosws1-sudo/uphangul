@@ -13,7 +13,9 @@ import {
   type KDocument,
   type Selection,
 } from '@kword/doc-model';
+import type { HwpxSource } from '@kword/hwpx';
 import { createStore } from 'zustand/vanilla';
+import type { FileHandle } from '../files';
 
 const CARET_START = {
   anchor: { section: 0, block: 0, offset: 0 },
@@ -40,8 +42,10 @@ export type DialogId = 'pageSetup' | 'confirmClose';
 export interface DocTab {
   readonly id: string;
   readonly title: string;
-  /** File name when the document came from or was saved to a file. */
-  readonly fileName: string | undefined;
+  /** The file the document came from or was last saved to. */
+  readonly file: FileHandle | undefined;
+  /** Original HWPX package, needed to save without losing what the model does not represent. */
+  readonly source: HwpxSource | undefined;
   /** The document as last opened or saved; the tab is "modified" when the live document differs. */
   readonly savedDoc: KDocument | undefined;
   readonly history: History;
@@ -63,6 +67,10 @@ export interface AppState {
   readonly rightPanel: boolean;
   readonly rightTab: RightTab;
   readonly dialog: DialogId | undefined;
+  /** True while the print dialog is open: the UI renders pages only. */
+  readonly printing: boolean;
+  /** Caret page and page count from the last layout, for the status bar. */
+  readonly pageInfo: { readonly current: number; readonly total: number };
   /** Apply an edit. Failures leave the document unchanged and are returned to the caller. */
   edit: (fn: (state: EditorState) => Result<EditorState>) => Result<void>;
   setSelection: (selection: Selection) => void;
@@ -77,28 +85,44 @@ export interface AppState {
   setPanels: (patch: Partial<Pick<AppState, 'leftPanel' | 'rightPanel' | 'rightTab'>>) => void;
   openDialog: (dialog: DialogId | undefined) => void;
   isModified: (tabId?: string) => boolean;
-  openDocument: (state: EditorState, title?: string, fileName?: string) => void;
+  openDocument: (
+    state: EditorState,
+    options?: { title?: string; file?: FileHandle; source?: HwpxSource },
+  ) => void;
   switchTab: (tabId: string) => void;
   /** Close a tab. A modified tab is only closed with force=true (after the user confirmed). */
   closeTab: (tabId: string, force?: boolean) => Result<void>;
-  markSaved: (fileName: string, title: string) => void;
+  markSaved: (file: FileHandle, title: string, source?: HwpxSource) => void;
+  activeTabRecord: () => DocTab | undefined;
 }
 
 let toastSeq = 0;
 let tabSeq = 0;
 
-const makeTab = (state: EditorState, title: string, fileName: string | undefined): DocTab => ({
+const makeTab = (state: EditorState, title: string, file?: FileHandle, source?: HwpxSource): DocTab => ({
   id: `tab-${++tabSeq}`,
   title,
-  fileName,
-  savedDoc: fileName === undefined ? undefined : state.doc,
+  file,
+  source,
+  // A document that was just opened, or a fresh new one, starts unmodified.
+  savedDoc: state.doc,
   history: createHistory(state),
 });
 
-export const createAppStore = (initial: EditorState, initialTitle = NEW_DOC_TITLE) => {
-  const first = makeTab(initial, initialTitle, undefined);
-  // A fresh, never-saved document counts as unmodified until it is edited.
-  const firstTab: DocTab = { ...first, savedDoc: initial.doc };
+export const createAppStore = (
+  initial: EditorState,
+  options: {
+    title?: string;
+    source?: HwpxSource;
+    blank?: () => { state: EditorState; source?: HwpxSource };
+  } = {},
+) => {
+  const firstTab = makeTab(initial, options.title ?? NEW_DOC_TITLE, undefined, options.source);
+  const blank =
+    options.blank ??
+    ((): { state: EditorState; source?: HwpxSource } => ({
+      state: { doc: createEmptyDocument(), selection: CARET_START },
+    }));
   return createStore<AppState>()((set, get) => {
     /** Copy the live history back into the active tab record. */
     const syncedTabs = (): DocTab[] =>
@@ -122,6 +146,8 @@ export const createAppStore = (initial: EditorState, initialTitle = NEW_DOC_TITL
       rightPanel: true,
       rightTab: 'props',
       dialog: undefined,
+      printing: false,
+      pageInfo: { current: 1, total: 1 },
       edit: (fn) => {
         const next = fn(get().history.present);
         if (!next.ok) return next;
@@ -157,9 +183,8 @@ export const createAppStore = (initial: EditorState, initialTitle = NEW_DOC_TITL
         const doc = id === get().activeTab ? get().history.present.doc : tab.history.present.doc;
         return doc !== tab.savedDoc;
       },
-      openDocument: (state, title, fileName) => {
-        const fresh = makeTab(state, title ?? nextNewTitle(), fileName);
-        const tab = fileName === undefined ? { ...fresh, savedDoc: state.doc } : fresh;
+      openDocument: (state, opts = {}) => {
+        const tab = makeTab(state, opts.title ?? nextNewTitle(), opts.file, opts.source);
         set({ tabs: [...syncedTabs(), tab], activeTab: tab.id, history: tab.history });
       },
       switchTab: (tabId) => {
@@ -178,12 +203,8 @@ export const createAppStore = (initial: EditorState, initialTitle = NEW_DOC_TITL
         const rest = tabs.filter((t) => t.id !== tabId);
         if (rest.length === 0) {
           // Keep one empty document open, like other word processors.
-          const blank = makeTab(
-            { doc: createEmptyDocument(), selection: CARET_START },
-            NEW_DOC_TITLE,
-            undefined,
-          );
-          const tab = { ...blank, savedDoc: blank.history.present.doc };
+          const fresh = blank();
+          const tab = makeTab(fresh.state, NEW_DOC_TITLE, undefined, fresh.source);
           set({ tabs: [tab], activeTab: tab.id, history: tab.history, pendingClose: undefined });
           return ok(undefined);
         }
@@ -196,12 +217,15 @@ export const createAppStore = (initial: EditorState, initialTitle = NEW_DOC_TITL
         set({ tabs: rest, activeTab: next.id, history: next.history, pendingClose: undefined });
         return ok(undefined);
       },
-      markSaved: (fileName, title) =>
+      markSaved: (file, title, source) =>
         set({
           tabs: get().tabs.map((t) =>
-            t.id === get().activeTab ? { ...t, fileName, title, savedDoc: get().history.present.doc } : t,
+            t.id === get().activeTab
+              ? { ...t, file, title, savedDoc: get().history.present.doc, source: source ?? t.source }
+              : t,
           ),
         }),
+      activeTabRecord: () => get().tabs.find((t) => t.id === get().activeTab),
     };
   });
 };

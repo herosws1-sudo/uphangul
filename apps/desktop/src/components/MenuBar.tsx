@@ -7,7 +7,20 @@ import { useRunCommand } from '../useCommand';
 type Entry = string | '-';
 
 export const MENUS: readonly { readonly name: string; readonly items: readonly Entry[] }[] = [
-  { name: '파일', items: ['file.open', 'file.save', '-', 'file.pageSetup'] },
+  {
+    name: '파일',
+    items: [
+      'file.new',
+      'file.open',
+      'file.save',
+      'file.saveAs',
+      '-',
+      'file.pageSetup',
+      'file.print',
+      '-',
+      'file.close',
+    ],
+  },
   { name: '편집', items: ['edit.undo', 'edit.redo'] },
   {
     name: '서식',

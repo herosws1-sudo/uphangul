@@ -68,3 +68,8 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
 CREATE TABLE ai_usage (id INTEGER PRIMARY KEY, at TEXT NOT NULL, provider TEXT, model TEXT,
   input_tokens INTEGER, output_tokens INTEGER, action TEXT);   -- 문서 내용은 저장하지 않음
 ```
+
+## 6. 구현 반영 (5단계, 2026-12-09)
+- `Paragraph.controls?: string[]` — 텍스트 앞 컨트롤 run의 원본 XML(구역 정의 등). 문단을 나누면 앞 문단에 남고, 이 문단이 병합으로 사라지는 삭제는 `LOSSY_SAVE_BLOCKED`로 막는다.
+- `OpaqueBlock.previewText` — 보존 개체 안의 글(읽기 전용 표시용).
+- 모양 id는 HWPX id에서 만든다: 글자 `c<n>`, 문단 `p<n>`, 스타일 `s<n>`. 원본 패키지(`HwpxSource`)는 문서 모델 밖, 탭 상태에 둔다.

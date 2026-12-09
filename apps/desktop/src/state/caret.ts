@@ -22,6 +22,17 @@ const nearestParagraph = (
   return undefined;
 };
 
+/** The nearest editable paragraph before/after `from`, continuing into neighbouring sections. */
+const neighbour = (doc: KDocument, from: Position, step: 1 | -1): Position | undefined => {
+  for (let section = from.section; section >= 0 && section < doc.sections.length; section += step) {
+    const count = doc.sections[section]?.blocks.length ?? 0;
+    const start = section === from.section ? from.block + step : step === 1 ? 0 : count - 1;
+    const block = nearestParagraph(doc, section, start, step);
+    if (block !== undefined) return { section, block, offset: 0 };
+  }
+  return undefined;
+};
+
 export type CaretMove = 'left' | 'right' | 'up' | 'down' | 'lineStart' | 'lineEnd';
 
 /**
@@ -37,30 +48,19 @@ export const moveCaret = (doc: KDocument, from: Position, move: CaretMove): Posi
       return { ...from, offset: len };
     case 'left': {
       if (from.offset > 0) return { ...from, offset: from.offset - 1 };
-      const prev = nearestParagraph(doc, from.section, from.block - 1, -1);
-      return prev === undefined
-        ? from
-        : { ...from, block: prev, offset: lengthOf(doc, from.section, prev) ?? 0 };
+      const prev = neighbour(doc, from, -1);
+      return prev ? { ...prev, offset: lengthOf(doc, prev.section, prev.block) ?? 0 } : from;
     }
     case 'right': {
       if (from.offset < len) return { ...from, offset: from.offset + 1 };
-      const next = nearestParagraph(doc, from.section, from.block + 1, 1);
-      return next === undefined ? from : { ...from, block: next, offset: 0 };
+      const next = neighbour(doc, from, 1);
+      return next ? { ...next, offset: 0 } : from;
     }
     case 'up':
     case 'down': {
-      const target = nearestParagraph(
-        doc,
-        from.section,
-        from.block + (move === 'up' ? -1 : 1),
-        move === 'up' ? -1 : 1,
-      );
-      if (target === undefined) return from;
-      return {
-        ...from,
-        block: target,
-        offset: Math.min(from.offset, lengthOf(doc, from.section, target) ?? 0),
-      };
+      const target = neighbour(doc, from, move === 'up' ? -1 : 1);
+      if (!target) return from;
+      return { ...target, offset: Math.min(from.offset, lengthOf(doc, target.section, target.block) ?? 0) };
     }
   }
 };

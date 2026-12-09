@@ -74,6 +74,11 @@ export interface Paragraph {
   readonly paraShape: ParaShapeId;
   readonly pageBreakBefore: boolean;
   readonly runs: readonly TextRun[];
+  /**
+   * Controls the model does not edit but must keep, such as a section definition or column setting
+   * stored in runs before the text (raw HWPX `hp:run` XML, ADR 0003). They stay with this paragraph.
+   */
+  readonly controls?: readonly string[];
 }
 
 /** Content the model does not understand yet, preserved verbatim for lossless saving (ADR 0003). */
@@ -82,6 +87,8 @@ export interface OpaqueBlock {
   readonly id: ParagraphId;
   readonly rawXml: string;
   readonly reason: string;
+  /** Plain text inside the preserved content, shown read-only so the user still sees it. */
+  readonly previewText: string;
 }
 
 export type Block = Paragraph | OpaqueBlock;

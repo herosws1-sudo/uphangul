@@ -37,8 +37,8 @@ describe('document tabs', () => {
 
   it('activates the neighbour when the active tab closes; unknown tabs are an error', () => {
     const store = createAppStore(blank());
-    store.getState().openDocument(blank(), '둘');
-    store.getState().openDocument(blank(), '셋');
+    store.getState().openDocument(blank(), { title: '둘' });
+    store.getState().openDocument(blank(), { title: '셋' });
     const second = store.getState().tabs[1]?.id ?? '';
     store.getState().switchTab(second);
     store.getState().closeTab(second);
@@ -49,8 +49,8 @@ describe('document tabs', () => {
   it('markSaved clears the modified state and records the file name', () => {
     const store = createAppStore(blank());
     store.getState().edit((s) => typeText(s, '가'));
-    store.getState().markSaved('보고서.hwpx', '보고서');
+    store.getState().markSaved({ name: '보고서.hwpx', token: undefined }, '보고서');
     expect(store.getState().isModified()).toBe(false);
-    expect(store.getState().tabs[0]).toMatchObject({ title: '보고서', fileName: '보고서.hwpx' });
+    expect(store.getState().tabs[0]).toMatchObject({ title: '보고서', file: { name: '보고서.hwpx' } });
   });
 });

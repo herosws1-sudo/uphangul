@@ -348,8 +348,11 @@ body {
   background: var(--kw-canvas);
 }
 .kw-canvas {
+  position: relative;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kw-space-4);
   padding: var(--kw-space-6);
 }
 .kw-page {
@@ -390,10 +393,27 @@ body {
     visibility: hidden;
   }
 }
+.kw-page {
+  flex: none;
+  overflow: hidden;
+}
 .kw-opaque {
-  padding: var(--kw-space-1);
-  border: 1px dashed var(--kw-line2);
-  color: var(--kw-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0;
+  padding: var(--kw-space-1) var(--kw-space-2);
+  border: 1px dashed #8a929c;
+  color: #454c55;
+  cursor: default;
+}
+.kw-opaque-label {
+  font-family: var(--kw-font-ui);
+  font-size: var(--kw-fs-caption);
+  color: #5c6470;
+}
+.kw-opaque-text {
+  white-space: pre-wrap;
 }
 .kw-input-sink {
   position: absolute;
@@ -505,4 +525,48 @@ body {
   border-radius: var(--kw-radius-menu);
   background: var(--kw-surface);
   box-shadow: var(--kw-shadow-pop);
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+    background: #ffffff;
+  }
+  .kw-shell,
+  .kw-body,
+  .kw-main {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: #ffffff;
+  }
+  .kw-titlebar,
+  .kw-ribbon,
+  .kw-doctabs,
+  .kw-left,
+  .kw-right,
+  .kw-statusbar,
+  .kw-toast,
+  .kw-ctxmenu,
+  .kw-input-sink,
+  .kw-opaque-label {
+    display: none !important;
+  }
+  .kw-canvas {
+    display: block;
+    padding: 0;
+  }
+  .kw-page {
+    box-shadow: none;
+    break-after: page;
+  }
+  .kw-opaque {
+    border: 0;
+    padding: 0;
+  }
+  .kw-sel {
+    background: transparent;
+  }
 }

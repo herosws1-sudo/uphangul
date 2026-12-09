@@ -70,3 +70,27 @@ describe('selectedText', () => {
     expect(selectedText(s)).toBe('둘\n셋');
   });
 });
+
+describe('moveCaret across sections', () => {
+  it('continues into the next and previous section', () => {
+    const one = unwrap(typeText(start(), 'ab'));
+    const section = one.doc.sections[0];
+    if (!section) throw new Error('no section');
+    const doc = { ...one.doc, sections: [section, section] };
+    expect(moveCaret(doc, { section: 0, block: 0, offset: 2 }, 'right')).toEqual({
+      section: 1,
+      block: 0,
+      offset: 0,
+    });
+    expect(moveCaret(doc, { section: 1, block: 0, offset: 0 }, 'left')).toEqual({
+      section: 0,
+      block: 0,
+      offset: 2,
+    });
+    expect(moveCaret(doc, { section: 1, block: 0, offset: 1 }, 'up')).toEqual({
+      section: 0,
+      block: 0,
+      offset: 1,
+    });
+  });
+});

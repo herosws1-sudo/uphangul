@@ -167,8 +167,10 @@ export const splitParagraph = (doc: KDocument, at: Position): Result<{ doc: KDoc
   };
   const afterRuns = runs.slice(index);
   const lastRun = runs[runs.length - 1];
+  // Preserved controls stay with the first half.
+  const { controls: _controls, ...rest } = p.value;
   const after: Paragraph = {
-    ...p.value,
+    ...rest,
     id: newParagraphId(),
     pageBreakBefore: false,
     runs: normalizeRuns(afterRuns.length ? afterRuns : lastRun ? [{ ...lastRun, text: '' }] : []),
@@ -197,8 +199,9 @@ export const deleteRange = (
   const o2 = checkOffset(last.value, to.offset);
   if (!o2.ok) return o2;
   const section = doc.sections[from.section];
-  for (let i = from.block + 1; i < to.block; i++) {
-    if (section?.blocks[i]?.kind !== 'paragraph')
+  for (let i = from.block + 1; i <= to.block; i++) {
+    const block = section?.blocks[i];
+    if (block?.kind !== 'paragraph' || (block.controls?.length ?? 0) > 0)
       return err('LOSSY_SAVE_BLOCKED', 'the range contains preserved content that would be lost');
   }
   const head = splitRunsAt(first.value.runs, from.offset);
