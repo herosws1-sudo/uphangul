@@ -2,8 +2,10 @@ import { CommandRegistry } from '@kword/app';
 import {
   applyCharFormat,
   orderRange,
+  ptToHwp,
   rangeHasCharFlag,
   setAlignment,
+  setParagraphShape,
   type Alignment,
   type EditorState,
 } from '@kword/doc-model';
@@ -134,15 +136,71 @@ export const createCommands = (): Result<CommandRegistry<AppStore>> => {
       run: later('HWPX 저장은 5단계(문서 엔진)에서 연결됩니다.'),
     }),
     registry.register({
+      id: 'file.pageSetup',
+      label: '쪽 설정…',
+      run: (s) => {
+        s.getState().openDialog('pageSetup');
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'view.leftPanel',
+      label: '탐색 창',
+      isActive: (s) => s.getState().leftPanel,
+      run: (s) => {
+        s.getState().setPanels({ leftPanel: !s.getState().leftPanel });
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'view.rightPanel',
+      label: '속성 창',
+      isActive: (s) => s.getState().rightPanel,
+      run: (s) => {
+        s.getState().setPanels({ rightPanel: !s.getState().rightPanel });
+        return ok(undefined);
+      },
+    }),
+    registry.register({
       id: 'ai.open',
       label: 'Claude',
       shortcut: 'Ctrl+J',
-      run: later('Claude 연동은 6단계에서 연결됩니다.'),
+      run: (s) => {
+        s.getState().setPanels({ rightPanel: true, rightTab: 'ai' });
+        return ok(undefined);
+      },
     }),
   ];
   const failed = results.find((r) => !r.ok);
   return failed && !failed.ok ? failed : ok(registry);
 };
+
+/** Smallest and largest font size offered in the properties panel, in pt. */
+export const MIN_FONT_PT = 1;
+export const MAX_FONT_PT = 400;
+
+/** Set the font size of the selected range (pt → HWPUNIT). */
+export const setFontSize = (store: AppStore, pt: number): Result<void> => {
+  if (!Number.isFinite(pt) || pt < MIN_FONT_PT || pt > MAX_FONT_PT)
+    return err('OUT_OF_RANGE', `font size must be ${MIN_FONT_PT}–${MAX_FONT_PT}pt`);
+  const { selection } = store.getState().history.present;
+  if (collapsed(selection)) return err('INVALID_ARGUMENT', 'NO_RANGE');
+  return store.getState().edit((s) => {
+    const r = applyCharFormat(s.doc, s.selection.anchor, s.selection.head, { size: ptToHwp(pt) });
+    return r.ok ? ok({ ...s, doc: r.value }) : r;
+  });
+};
+
+/** Line spacing presets (percent) offered in the panel; 160 is the HWPX sample default. */
+export const LINE_SPACING_PRESETS = [100, 130, 160, 180, 200, 250] as const;
+
+/** Set percentage line spacing on every paragraph the selection touches. */
+export const setLineSpacing = (store: AppStore, percent: number): Result<void> =>
+  store.getState().edit((s) => {
+    const [from, to] = orderRange(s.selection.anchor, s.selection.head);
+    const r = setParagraphShape(s.doc, from.section, from.block, to.block, { lineSpacingPercent: percent });
+    return r.ok ? ok({ ...s, doc: r.value }) : r;
+  });
 
 /** Korean, user-facing text for a command failure. Never includes document content. */
 export const describeError = (error: AppError): string => {
@@ -152,6 +210,8 @@ export const describeError = (error: AppError): string => {
       return '지금은 사용할 수 없는 명령입니다.';
     case 'HWPX_UNSUPPORTED':
       return '보존된 개체는 아직 편집할 수 없습니다.';
+    case 'OUT_OF_RANGE':
+      return '값이 허용 범위를 벗어났습니다.';
     case 'LOSSY_SAVE_BLOCKED':
       return '보존된 개체가 지워질 수 있어 작업을 막았습니다.';
     default:

@@ -64,3 +64,15 @@ export const moveCaret = (doc: KDocument, from: Position, move: CaretMove): Posi
     }
   }
 };
+
+/** Character shape id in effect at a caret: the character before it, else the paragraph's first run. */
+export const charShapeIdAt = (doc: KDocument, at: Position) => {
+  const p = getParagraph(doc, at.section, at.block);
+  if (!p.ok) return undefined;
+  let pos = 0;
+  for (const run of p.value.runs) {
+    if (at.offset > pos && at.offset <= pos + run.text.length) return run.charShape;
+    pos += run.text.length;
+  }
+  return p.value.runs[0]?.charShape;
+};

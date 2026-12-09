@@ -26,11 +26,18 @@ export interface Toast {
   readonly tone: 'info' | 'error';
 }
 
+export type RightTab = 'props' | 'ai';
+export type DialogId = 'pageSetup';
+
 export interface AppState {
   readonly history: History;
   readonly zoom: number;
   readonly theme: Theme;
   readonly toast: Toast | undefined;
+  readonly leftPanel: boolean;
+  readonly rightPanel: boolean;
+  readonly rightTab: RightTab;
+  readonly dialog: DialogId | undefined;
   /** Apply an edit. Failures leave the document unchanged and are returned to the caller. */
   edit: (fn: (state: EditorState) => Result<EditorState>) => Result<void>;
   setSelection: (selection: Selection) => void;
@@ -42,6 +49,8 @@ export interface AppState {
   setTheme: (theme: Theme) => void;
   notify: (text: string, tone?: Toast['tone']) => void;
   dismissToast: () => void;
+  setPanels: (patch: Partial<Pick<AppState, 'leftPanel' | 'rightPanel' | 'rightTab'>>) => void;
+  openDialog: (dialog: DialogId | undefined) => void;
 }
 
 let toastSeq = 0;
@@ -52,6 +61,10 @@ export const createAppStore = (initial: EditorState) =>
     zoom: DEFAULT_ZOOM,
     theme: 'light',
     toast: undefined,
+    leftPanel: true,
+    rightPanel: true,
+    rightTab: 'props',
+    dialog: undefined,
     edit: (fn) => {
       const next = fn(get().history.present);
       if (!next.ok) return next;
@@ -78,6 +91,8 @@ export const createAppStore = (initial: EditorState) =>
     setTheme: (theme) => set({ theme }),
     notify: (text, tone = 'info') => set({ toast: { id: ++toastSeq, text, tone } }),
     dismissToast: () => set({ toast: undefined }),
+    setPanels: (patch) => set(patch),
+    openDialog: (dialog) => set({ dialog }),
   }));
 
 export type AppStore = ReturnType<typeof createAppStore>;

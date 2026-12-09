@@ -12,8 +12,16 @@ body {
 }
 .kw-shell {
   display: grid;
-  grid-template-rows: var(--kw-titlebar) auto 1fr var(--kw-statusbar);
+  grid-template-rows: var(--kw-titlebar) auto minmax(0, 1fr) var(--kw-statusbar);
   height: 100%;
+}
+.kw-body {
+  display: flex;
+  min-height: 0;
+}
+.kw-body > .kw-main {
+  flex: 1;
+  min-width: 0;
 }
 .kw-titlebar {
   display: flex;
@@ -34,7 +42,276 @@ body {
   font-weight: 700;
 }
 .kw-title {
+  margin-left: auto;
   font-weight: 500;
+}
+.kw-menubar {
+  display: flex;
+  gap: 2px;
+}
+.kw-menu-wrap {
+  position: relative;
+}
+.kw-menubutton {
+  height: 28px;
+  padding: 0 var(--kw-space-2);
+  border: 0;
+  border-radius: var(--kw-radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+.kw-menubutton:hover,
+.kw-menubutton[aria-expanded='true'] {
+  background: var(--kw-hover);
+}
+.kw-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 220px;
+  padding: var(--kw-space-1) 0;
+  border: 1px solid var(--kw-line);
+  border-radius: var(--kw-radius-menu);
+  background: var(--kw-surface);
+  box-shadow: var(--kw-shadow-pop);
+}
+.kw-menuitem {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  width: 100%;
+  height: var(--kw-h-menu-item);
+  padding: 0 var(--kw-space-3) 0 var(--kw-space-1);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.kw-menuitem:hover,
+.kw-menuitem:focus {
+  background: var(--kw-sel);
+  outline: none;
+}
+.kw-menuitem[aria-disabled='true'] {
+  color: var(--kw-dis);
+  cursor: default;
+}
+.kw-menu-check {
+  text-align: center;
+  color: var(--kw-primary);
+}
+.kw-menu-shortcut {
+  color: var(--kw-muted);
+  font-size: var(--kw-fs-caption);
+}
+.kw-menu-sep {
+  height: 1px;
+  margin: var(--kw-space-1) 0;
+  background: var(--kw-line);
+}
+.kw-panel {
+  flex: none;
+  overflow: auto;
+  background: var(--kw-chrome);
+}
+.kw-left {
+  width: var(--kw-left-panel);
+  border-right: 1px solid var(--kw-line);
+}
+.kw-right {
+  width: var(--kw-right-panel);
+  border-left: 1px solid var(--kw-line);
+}
+.kw-panel-title {
+  margin: 0;
+  padding: var(--kw-space-3) var(--kw-space-3) var(--kw-space-1);
+  font-size: var(--kw-fs-panel-title);
+}
+.kw-panel-note {
+  margin: 0 var(--kw-space-3) var(--kw-space-2);
+  color: var(--kw-muted);
+  font-size: var(--kw-fs-caption);
+}
+.kw-nav-list {
+  margin: 0;
+  padding: 0 var(--kw-space-1);
+  list-style: none;
+}
+.kw-nav-item {
+  display: flex;
+  gap: var(--kw-space-2);
+  width: 100%;
+  padding: var(--kw-space-1) var(--kw-space-2);
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: var(--kw-radius-control);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.kw-nav-item:hover:not(:disabled) {
+  background: var(--kw-hover);
+}
+.kw-nav-item[aria-current='location'] {
+  border-left-color: var(--kw-primary);
+  background: var(--kw-sel);
+  color: var(--kw-primary);
+}
+.kw-nav-item:disabled {
+  color: var(--kw-dis);
+}
+.kw-nav-num {
+  flex: none;
+  min-width: 16px;
+  color: var(--kw-muted);
+}
+.kw-nav-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kw-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--kw-line);
+}
+.kw-tab {
+  flex: 1;
+  height: var(--kw-doctabs);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+.kw-tab[aria-selected='true'] {
+  border-bottom-color: var(--kw-primary);
+  color: var(--kw-primary);
+  font-weight: 500;
+}
+.kw-tab:focus-visible,
+.kw-menubutton:focus-visible,
+.kw-nav-item:focus-visible,
+.kw-input:focus-visible {
+  outline: 2px solid var(--kw-primary);
+  outline-offset: 1px;
+}
+.kw-tabpanel {
+  padding: var(--kw-space-3);
+}
+.kw-props section {
+  padding-bottom: var(--kw-space-3);
+  margin-bottom: var(--kw-space-3);
+  border-bottom: 1px solid var(--kw-line);
+}
+.kw-props-title {
+  margin: 0 0 var(--kw-space-2);
+  font-size: var(--kw-fs-body);
+  font-weight: 700;
+}
+.kw-props-row {
+  display: flex;
+  gap: 2px;
+  margin: var(--kw-space-2) 0;
+}
+.kw-props-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--kw-space-1) var(--kw-space-2);
+  margin: 0 0 var(--kw-space-2);
+}
+.kw-props-dl dt {
+  color: var(--kw-muted);
+}
+.kw-props-dl dd {
+  margin: 0;
+}
+.kw-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kw-field > span:first-child {
+  color: var(--kw-text2);
+}
+.kw-input {
+  box-sizing: border-box;
+  height: var(--kw-h-input);
+  min-width: 0;
+  padding: 0 var(--kw-space-2);
+  border: 1px solid var(--kw-line2);
+  border-radius: var(--kw-radius-control);
+  background: var(--kw-surface);
+}
+.kw-input:hover {
+  border-color: var(--kw-text2);
+}
+.kw-input[aria-invalid='true'] {
+  border-color: var(--kw-err);
+}
+.kw-field-error {
+  color: var(--kw-err);
+  font-size: var(--kw-fs-caption);
+}
+.kw-ai-tab p {
+  margin: 0 0 var(--kw-space-2);
+  color: var(--kw-text2);
+}
+.kw-ai-tab .kw-ai-heading {
+  color: var(--kw-text);
+  font-weight: 700;
+}
+.kw-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.32);
+}
+.kw-dialog {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  padding: var(--kw-space-4);
+  border-radius: var(--kw-radius-dialog);
+  background: var(--kw-surface);
+  box-shadow: var(--kw-shadow-pop);
+}
+.kw-dialog-title {
+  margin: 0 0 var(--kw-space-3);
+  font-size: var(--kw-fs-dialog);
+}
+.kw-fieldset {
+  margin: 0;
+  padding: var(--kw-space-2) var(--kw-space-3) var(--kw-space-3);
+  border: 1px solid var(--kw-line);
+  border-radius: var(--kw-radius-control);
+}
+.kw-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--kw-space-2) var(--kw-space-3);
+}
+.kw-dialog-note {
+  color: var(--kw-muted);
+  font-size: var(--kw-fs-caption);
+}
+.kw-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--kw-space-2);
+  margin-top: var(--kw-space-3);
+}
+/* Responsive rules from DESIGN_SYSTEM §4. */
+@media (max-width: 1179px) {
+  .kw-right {
+    display: none;
+  }
+}
+@media (max-width: 879px) {
+  .kw-left {
+    display: none;
+  }
 }
 .kw-save-state {
   color: var(--kw-muted);

@@ -20,6 +20,9 @@ const svg = (d: string) => (
 const ICONS: Readonly<Record<string, ReactNode>> = {
   'file.open': svg('M2 4h4l1.5 1.5H14V13H2z'),
   'file.save': svg('M3 2h8l2 2v10H3zM5 2v4h6V2M5 14v-4h6v4'),
+  'file.pageSetup': svg('M4 1.5h8v13H4zM6 4h4M6 12h4M6 4v8M10 4v8'),
+  'view.leftPanel': svg('M2 3h12v10H2zM6 3v10'),
+  'view.rightPanel': svg('M2 3h12v10H2zM10 3v10'),
   'edit.undo': svg('M5 4 2 7l3 3M2 7h7a4 4 0 0 1 0 8H7'),
   'edit.redo': svg('m11 4 3 3-3 3M14 7H7a4 4 0 0 0 0 8h2'),
   'format.bold': <b>가</b>,
@@ -48,9 +51,11 @@ const TOGGLES = new Set([
   'para.alignRight',
   'para.alignJustify',
   'view.toggleTheme',
+  'view.leftPanel',
+  'view.rightPanel',
 ]);
 
-function CommandButton({ id }: { readonly id: string }) {
+export function CommandButton({ id }: { readonly id: string }) {
   const { commands } = useServices();
   const run = useRunCommand();
   const { enabled, active } = useCommandState(id);
@@ -71,11 +76,14 @@ function CommandButton({ id }: { readonly id: string }) {
 }
 
 const GROUPS: readonly { readonly name: string; readonly ids: readonly string[] }[] = [
-  { name: '파일', ids: ['file.open', 'file.save'] },
+  { name: '파일', ids: ['file.open', 'file.save', 'file.pageSetup'] },
   { name: '편집', ids: ['edit.undo', 'edit.redo'] },
   { name: '글자', ids: ['format.bold', 'format.italic', 'format.underline'] },
   { name: '문단', ids: ['para.alignLeft', 'para.alignCenter', 'para.alignRight', 'para.alignJustify'] },
-  { name: '보기', ids: ['view.zoomOut', 'view.zoomIn', 'view.toggleTheme'] },
+  {
+    name: '보기',
+    ids: ['view.leftPanel', 'view.rightPanel', 'view.zoomOut', 'view.zoomIn', 'view.toggleTheme'],
+  },
   { name: 'AI', ids: ['ai.open'] },
 ];
 

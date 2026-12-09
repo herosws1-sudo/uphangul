@@ -1,8 +1,8 @@
 import { rangeHasCharFlag } from '@kword/doc-model';
 import { describe, expect, it } from 'vitest';
-import { createCommands, describeError } from './commands';
+import { createCommands, describeError, setFontSize, setLineSpacing } from './commands';
 import { createSampleState } from './sampleDocument';
-import { caretAt } from './state/caret';
+import { caretAt, charShapeIdAt } from './state/caret';
 import { createAppStore } from './state/store';
 
 const setup = () => {
@@ -68,5 +68,48 @@ describe('desktop commands', () => {
     expect(store.getState().theme).toBe('dark');
     commands.execute('file.save', store);
     expect(store.getState().toast?.text).toContain('5단계');
+  });
+});
+
+describe('panel, dialog and property commands', () => {
+  it('toggles panels and opens the page setup dialog', () => {
+    const { store, commands } = setup();
+    commands.execute('view.leftPanel', store);
+    expect(store.getState().leftPanel).toBe(false);
+    expect(commands.isActive('view.leftPanel', store)).toBe(false);
+    commands.execute('view.rightPanel', store);
+    expect(store.getState().rightPanel).toBe(false);
+    commands.execute('file.pageSetup', store);
+    expect(store.getState().dialog).toBe('pageSetup');
+  });
+
+  it('Ctrl+J opens the AI tab of the right panel', () => {
+    const { store, commands } = setup();
+    store.getState().setPanels({ rightPanel: false });
+    commands.execute('ai.open', store);
+    expect(store.getState()).toMatchObject({ rightPanel: true, rightTab: 'ai' });
+  });
+
+  it('sets font size on a range, and rejects out-of-range sizes', () => {
+    const { store } = setup();
+    expect(setFontSize(store, 12).ok).toBe(false);
+    store.getState().setSelection({ anchor: at(0, 0), head: at(0, 3) });
+    expect(setFontSize(store, 0)).toMatchObject({ ok: false, error: { code: 'OUT_OF_RANGE' } });
+    expect(setFontSize(store, 14).ok).toBe(true);
+    const { doc } = store.getState().history.present;
+    const id = charShapeIdAt(doc, at(0, 1));
+    expect(id && doc.styles.charShapes[id]?.size).toBe(1400);
+  });
+
+  it('sets line spacing on the touched paragraphs only', () => {
+    const { store } = setup();
+    store.getState().setSelection({ anchor: at(1, 2), head: at(2, 1) });
+    expect(setLineSpacing(store, 200).ok).toBe(true);
+    const { doc } = store.getState().history.present;
+    const spacing = (i: number) => {
+      const b = doc.sections[0]?.blocks[i];
+      return b?.kind === 'paragraph' ? doc.styles.paraShapes[b.paraShape]?.lineSpacingPercent : undefined;
+    };
+    expect([spacing(0), spacing(1), spacing(2), spacing(3)]).toEqual([160, 200, 200, 160]);
   });
 });
