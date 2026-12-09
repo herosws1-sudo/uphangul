@@ -5,6 +5,7 @@ import { describeError, LINE_SPACING_PRESETS, setFontSize, setLineSpacing } from
 import { useApp, useServices } from '../context';
 import { focusEditor } from '../focus';
 import { charShapeIdAt, collapsed } from '../state/caret';
+import { AiPanel } from './AiPanel';
 import { CommandButton } from './Ribbon';
 
 function PropsTab() {
@@ -119,24 +120,6 @@ function PropsTab() {
   );
 }
 
-function AiTab() {
-  return (
-    <div className="kw-ai-tab" role="status">
-      <p className="kw-ai-heading">
-        <span className="kw-ai-mark" aria-hidden="true">
-          ✦
-        </span>{' '}
-        Claude는 아직 연결되지 않았습니다
-      </p>
-      <p>
-        6단계에서 연결됩니다. 연결되면 결과는 항상 미리보기로 먼저 보여 주고, 수락해야 문서에 들어가며, 수락한
-        내용도 실행 취소할 수 있습니다.
-      </p>
-      <p>API 키는 운영체제 키체인에 저장하고, 문서 내용은 전송 전에 동의를 받습니다.</p>
-    </div>
-  );
-}
-
 export function RightPanel() {
   const { store } = useServices();
   const tab = useApp((s) => s.rightTab);
@@ -172,7 +155,7 @@ export function RightPanel() {
         ))}
       </div>
       <div id="kw-right-tabpanel" role="tabpanel" aria-labelledby={`kw-tab-${tab}`} className="kw-tabpanel">
-        {tab === 'props' ? <PropsTab /> : <AiTab />}
+        {tab === 'props' ? <PropsTab /> : <AiPanel />}
       </div>
     </aside>
   );

@@ -53,10 +53,11 @@ interface Suggestion { kind: 'insert'|'replace'; target: Selection; content: Blo
 | `file_open` | 대화상자 결과 경로 | bytes(검증 후) | 크기 상한 검사 |
 | `file_save_atomic` | path, bytes | Result | 임시파일→rename |
 | `autosave_write` / `autosave_list` / `autosave_restore` | docId, snapshot | Result | SQLite |
-| `ai_set_key` / `ai_clear_key` | provider, key | Result | 키체인, 반환값에 키 없음 |
-| `ai_complete` | AiRequest | AiResponse | 키는 Rust 내부에서만 사용 |
+| `ai_key_status` | — | `{source: keychain\|environment\|none, keychainAvailable}` | 키 값은 반환하지 않음 |
+| `ai_set_key` / `ai_clear_key` | key | Result | 키체인, 반환값에 키 없음 |
+| `ai_complete` | `{system, prompt, effort}` | `{text, model, truncated, fallbackUsed, inputTokens, outputTokens}` | 키는 Rust 내부에서만 사용. 오류는 `"CODE: 설명"` 문자열(AI_AUTH·AI_TIMEOUT·AI_RATE_LIMIT·AI_PROVIDER·AI_REFUSED·AI_NETWORK·AI_BAD_REQUEST) |
 | `settings_get` / `settings_set` | key, value | Result | |
 | `print_pdf` | PDF bytes / 옵션 | Result | |
 
 ## 6. 외부: Claude API
-Anthropic Messages API 사용. 모델 ID·요청 형식은 구현 시점의 공식 문서를 확인해 고정한다(이 문서에 하드코딩하지 않음).
+Anthropic Messages API 사용. 구현 시점에 고정한 값은 ADR 0005 "구현 결과" 참조. 문서 텍스트는 프롬프트의 `<document>` 블록으로만 전달하고 시스템 지시에는 넣지 않는다.

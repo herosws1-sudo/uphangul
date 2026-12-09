@@ -2,6 +2,7 @@ import '@kword/ui/tokens.css';
 import './app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { defaultAiProvider } from './ai';
 import { App } from './App';
 import { createCommands } from './commands';
 import { ServicesContext } from './context';
@@ -22,7 +23,7 @@ const store = createAppStore(sample.state, {
 
 createRoot(root).render(
   <StrictMode>
-    <ServicesContext.Provider value={{ store, commands: commands.value }}>
+    <ServicesContext.Provider value={{ store, commands: commands.value, ai: defaultAiProvider() }}>
       <App />
     </ServicesContext.Provider>
   </StrictMode>,

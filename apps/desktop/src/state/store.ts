@@ -69,6 +69,9 @@ export interface AppState {
   readonly dialog: DialogId | undefined;
   /** True while the print dialog is open: the UI renders pages only. */
   readonly printing: boolean;
+  /** The user allowed sending document text to Claude in this session (asked again on next launch). */
+  readonly aiConsent: boolean;
+  setAiConsent: (consent: boolean) => void;
   /** Caret page and page count from the last layout, for the status bar. */
   readonly pageInfo: { readonly current: number; readonly total: number };
   /** Apply an edit. Failures leave the document unchanged and are returned to the caller. */
@@ -147,6 +150,8 @@ export const createAppStore = (
       rightTab: 'props',
       dialog: undefined,
       printing: false,
+      aiConsent: false,
+      setAiConsent: (aiConsent) => set({ aiConsent }),
       pageInfo: { current: 1, total: 1 },
       edit: (fn) => {
         const next = fn(get().history.present);

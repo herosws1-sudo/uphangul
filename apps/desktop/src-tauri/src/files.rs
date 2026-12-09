@@ -55,15 +55,24 @@ fn remember(state: &FileState, path: PathBuf) -> Result<FileRef, String> {
 
 /// Shows the open dialog and reads the chosen file. Returns `None` when the user cancels.
 #[tauri::command]
-pub async fn open_document(app: AppHandle, state: State<'_, FileState>) -> Result<Option<FileRef>, String> {
+pub async fn open_document(
+    app: AppHandle,
+    state: State<'_, FileState>,
+) -> Result<Option<FileRef>, String> {
     let picked = app
         .dialog()
         .file()
         .add_filter(FILTER_NAME, &[HWPX_EXTENSION])
         .blocking_pick_file();
-    let Some(picked) = picked else { return Ok(None) };
-    let path = picked.into_path().map_err(|_| "IO_ERROR: not a local file")?;
-    let size = fs::metadata(&path).map_err(|_| "IO_ERROR: cannot read file")?.len();
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked
+        .into_path()
+        .map_err(|_| "IO_ERROR: not a local file")?;
+    let size = fs::metadata(&path)
+        .map_err(|_| "IO_ERROR: cannot read file")?
+        .len();
     if size > MAX_DOCUMENT_BYTES {
         return Err("FILE_TOO_LARGE".into());
     }
@@ -142,17 +151,26 @@ pub async fn save_document(
         .and_then(|t| state.paths.lock().ok()?.get(&t).cloned().map(|p| (t, p)));
     if let (false, Some((token, path))) = (save_as, known) {
         write_atomically(&path, bytes)?;
-        return Ok(Some(FileRef { token, name: file_name(&path) }));
+        return Ok(Some(FileRef {
+            token,
+            name: file_name(&path),
+        }));
     }
-    let suggested = header(&request, "x-kw-name").map(decode_name).unwrap_or_default();
+    let suggested = header(&request, "x-kw-name")
+        .map(decode_name)
+        .unwrap_or_default();
     let picked = app
         .dialog()
         .file()
         .add_filter(FILTER_NAME, &[HWPX_EXTENSION])
         .set_file_name(suggested)
         .blocking_save_file();
-    let Some(picked) = picked else { return Ok(None) };
-    let mut path = picked.into_path().map_err(|_| "IO_ERROR: not a local file")?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let mut path = picked
+        .into_path()
+        .map_err(|_| "IO_ERROR: not a local file")?;
     if path.extension().and_then(|e| e.to_str()) != Some(HWPX_EXTENSION) {
         path.set_extension(HWPX_EXTENSION);
     }
@@ -166,7 +184,10 @@ mod tests {
 
     #[test]
     fn decodes_percent_encoded_korean_names() {
-        assert_eq!(decode_name("%EB%B3%B4%EA%B3%A0%EC%84%9C.hwpx"), "보고서.hwpx");
+        assert_eq!(
+            decode_name("%EB%B3%B4%EA%B3%A0%EC%84%9C.hwpx"),
+            "보고서.hwpx"
+        );
         assert_eq!(decode_name("plain.hwpx"), "plain.hwpx");
         assert_eq!(decode_name("bad%zz"), "bad%zz");
     }

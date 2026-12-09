@@ -1,4 +1,4 @@
-import type { CommandRegistry } from '@kword/app';
+import type { AiProvider, CommandRegistry } from '@kword/app';
 import { createContext, useContext } from 'react';
 import { useStore } from 'zustand';
 import type { AppState, AppStore } from './state/store';
@@ -6,6 +6,7 @@ import type { AppState, AppStore } from './state/store';
 export interface AppServices {
   readonly store: AppStore;
   readonly commands: CommandRegistry<AppStore>;
+  readonly ai: AiProvider;
 }
 
 export const ServicesContext = createContext<AppServices | undefined>(undefined);

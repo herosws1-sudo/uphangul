@@ -6,6 +6,7 @@ import { createCommands } from '../commands';
 import { ServicesContext } from '../context';
 import { createSampleState } from '../sampleDocument';
 import { createAppStore } from '../state/store';
+import { createFakeAi } from '../testing/fakeAi';
 
 afterEach(cleanup);
 
@@ -14,7 +15,7 @@ const renderApp = () => {
   if (!commands.ok) throw new Error(commands.error.message);
   const store = createAppStore(createSampleState());
   render(
-    <ServicesContext.Provider value={{ store, commands: commands.value }}>
+    <ServicesContext.Provider value={{ store, commands: commands.value, ai: createFakeAi() }}>
       <App />
     </ServicesContext.Provider>,
   );
@@ -107,7 +108,7 @@ describe('panels', () => {
     const tab = screen.getByRole('tab', { name: '속성' });
     fireEvent.keyDown(tab, { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'AI' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('tabpanel').textContent).toContain('아직 연결되지 않았습니다');
+    expect(screen.getByRole('tabpanel').textContent).toContain('Claude 글쓰기 도우미');
   });
 });
 

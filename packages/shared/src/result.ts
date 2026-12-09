@@ -20,7 +20,11 @@ export type ErrorCode =
   | 'AI_AUTH'
   | 'AI_TIMEOUT'
   | 'AI_RATE_LIMIT'
-  | 'AI_PROVIDER';
+  | 'AI_PROVIDER'
+  | 'AI_REFUSED'
+  | 'AI_NETWORK'
+  | 'AI_BAD_REQUEST'
+  | 'AI_CONSENT_REQUIRED';
 
 export interface AppError {
   readonly code: ErrorCode;

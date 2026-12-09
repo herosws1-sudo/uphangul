@@ -33,3 +33,11 @@ DoD(CLAUDE.md) 충족 + 해당 테스트 통과 기록. 실행하지 않은 테�
 | 독립 구현 교차 확인 | CI ubuntu: python-hwpx 7.3.1 `hwpx-validate-package`, `hwpx-validate`(OWPML 스키마), 텍스트·표 개수 | 자동 |
 | 악성 입력 | ZIP 폭탄, 경로 조작, DOCTYPE/엔티티, 깨진 XML, 잘못된 mimetype | 자동 |
 | 한컴오피스에서 열림 | 저장한 파일을 한컴오피스 한글에서 열어 내용·서식 확인 | **사용자 PC 필요** |
+
+## 6. AI 연동 검증 (6단계)
+| 영역 | 자동 테스트 | 수동 확인(사용자 PC) |
+|---|---|---|
+| 요청 구성 | `packages/app/src/ai.test.ts`: 문서 텍스트는 `<document>` 블록에만, 닫는 태그 이스케이프, 초안 작성은 문서 미전송, 길이 상한 | — |
+| 적용 | `apps/desktop/src/state/aiApply.test.ts`: 바꾸기/삽입이 실행 취소 1단계, 요청 후 문서 변경 시 차단 | — |
+| 패널 | `apps/desktop/src/components/aiPanel.test.tsx`(가짜 공급자): 키 저장, 동의 전 요청 0건, 보낼 내용 표시, 미리보기→바꾸기→실행 취소, 오류 한국어 표시 | — |
+| Rust | `src-tauri/src/ai.rs` 단위 테스트(Windows CI): 본문 형식(적응형 사고·effort·fallbacks, temperature·budget_tokens 없음), 상태 코드 매핑, 거절·대체 응답 해석 | 실제 키로 요청 1회, 자격 증명 관리자에 "ai.kword.desktop" 항목 생성·삭제 확인 |
