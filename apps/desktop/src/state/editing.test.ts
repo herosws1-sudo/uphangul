@@ -61,3 +61,12 @@ describe('moveCaret', () => {
     expect(moveCaret(s.doc, at(1, 0), 'lineEnd')).toEqual(at(1, 1));
   });
 });
+
+describe('selectedText', () => {
+  it('joins paragraphs with newlines', async () => {
+    const { selectedText } = await import('./editing');
+    let s = unwrap(typeText(start(), '하나둘\n셋넷'));
+    s = { ...s, selection: { anchor: at(1, 1), head: at(0, 2) } };
+    expect(selectedText(s)).toBe('둘\n셋');
+  });
+});

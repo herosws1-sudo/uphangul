@@ -1,4 +1,12 @@
-import { deleteBackward, deleteRange, insertText, splitParagraph, type EditorState } from '@kword/doc-model';
+import {
+  deleteBackward,
+  deleteRange,
+  insertText,
+  orderRange,
+  paragraphText,
+  splitParagraph,
+  type EditorState,
+} from '@kword/doc-model';
 import { ok, type Result } from '@kword/shared';
 import { caretAt, collapsed, moveCaret } from './caret';
 
@@ -42,3 +50,20 @@ export const pressDelete = (s: EditorState): Result<EditorState> => {
   const r = deleteRange(s.doc, s.selection.head, next);
   return r.ok ? ok({ doc: r.value.doc, selection: caretAt(r.value.caret) }) : r;
 };
+
+/** Plain text of the selection; paragraphs are joined with "\n". Preserved blocks contribute nothing. */
+export const selectedText = (s: EditorState): string => {
+  const [from, to] = orderRange(s.selection.anchor, s.selection.head);
+  const blocks = s.doc.sections[from.section]?.blocks ?? [];
+  const parts: string[] = [];
+  for (let b = from.block; b <= to.block; b++) {
+    const block = blocks[b];
+    if (block?.kind !== 'paragraph') continue;
+    const text = paragraphText(block);
+    parts.push(text.slice(b === from.block ? from.offset : 0, b === to.block ? to.offset : text.length));
+  }
+  return parts.join('\n');
+};
+
+/** Cut = copy the text, then delete the range. */
+export const deleteSelection = (s: EditorState): Result<EditorState> => clearRange(s);

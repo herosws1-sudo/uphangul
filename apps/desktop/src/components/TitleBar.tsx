@@ -2,16 +2,18 @@ import { useApp } from '../context';
 import { MenuBar } from './MenuBar';
 
 export function TitleBar() {
-  const modified = useApp((s) => s.history.past.length > 0);
+  useApp((s) => s.history);
+  const modified = useApp((s) => s.isModified());
+  const title = useApp((s) => s.tabs.find((t) => t.id === s.activeTab)?.title ?? '');
   return (
     <header className="kw-titlebar">
       <span className="kw-logo" aria-hidden="true">
         K
       </span>
       <MenuBar />
-      <span className="kw-title">새 문서</span>
+      <span className="kw-title">{title}</span>
       <span className="kw-save-state" aria-live="polite">
-        {modified ? '수정됨 · 아직 저장 기능 없음' : '변경 없음'}
+        {modified ? '수정됨' : '저장됨'}
       </span>
     </header>
   );

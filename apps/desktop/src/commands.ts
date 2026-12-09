@@ -1,6 +1,7 @@
 import { CommandRegistry } from '@kword/app';
 import {
   applyCharFormat,
+  createEmptyDocument,
   orderRange,
   ptToHwp,
   rangeHasCharFlag,
@@ -10,7 +11,9 @@ import {
   type EditorState,
 } from '@kword/doc-model';
 import { err, ok, type AppError, type Result } from '@kword/shared';
-import { collapsed } from './state/caret';
+import { caretAt, collapsed } from './state/caret';
+
+const START = { section: 0, block: 0, offset: 0 } as const;
 import type { AppStore } from './state/store';
 
 type CharFlag = 'bold' | 'italic' | 'underline';
@@ -134,6 +137,21 @@ export const createCommands = (): Result<CommandRegistry<AppStore>> => {
       label: '저장',
       shortcut: 'Ctrl+S',
       run: later('HWPX 저장은 5단계(문서 엔진)에서 연결됩니다.'),
+    }),
+    registry.register({
+      id: 'file.new',
+      label: '새 문서',
+      shortcut: 'Ctrl+N',
+      run: (s) => {
+        s.getState().openDocument({ doc: createEmptyDocument(), selection: caretAt(START) });
+        return ok(undefined);
+      },
+    }),
+    registry.register({
+      id: 'file.close',
+      label: '문서 닫기',
+      shortcut: 'Ctrl+W',
+      run: (s) => s.getState().closeTab(s.getState().activeTab),
     }),
     registry.register({
       id: 'file.pageSetup',

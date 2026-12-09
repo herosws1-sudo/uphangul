@@ -10,11 +10,26 @@ import {
   type Position,
 } from '@kword/doc-model';
 import type { Result } from '@kword/shared';
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { describeError } from '../commands';
 import { useApp, useServices } from '../context';
 import { caretAt, collapsed, moveCaret, type CaretMove } from '../state/caret';
-import { pressBackspace, pressDelete, pressEnter, typeText } from '../state/editing';
+import {
+  deleteSelection,
+  pressBackspace,
+  pressDelete,
+  pressEnter,
+  selectedText,
+  typeText,
+} from '../state/editing';
+import { ContextMenu } from './ContextMenu';
 
 const MOVES: Readonly<Record<string, CaretMove>> = {
   ArrowLeft: 'left',
@@ -101,6 +116,8 @@ export function DocumentPage() {
   const composingRef = useRef(false);
   const [composition, setComposition] = useState('');
   const [focused, setFocused] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | undefined>(undefined);
+  const closeMenu = useCallback(() => setMenu(undefined), []);
 
   const section = state.doc.sections[0];
   if (!section) return null;
@@ -154,6 +171,13 @@ export function DocumentPage() {
   const onMouseDown = (e: MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     const current = store.getState().history.present.selection;
+    if (e.button === 2) {
+      // Right click keeps an existing range so it can be cut/copied from the menu.
+      if (collapsed(current))
+        store.getState().setSelection(caretAt(positionFromPoint(e.clientX, e.clientY, current.head)));
+      inputRef.current?.focus();
+      return;
+    }
     const at = positionFromPoint(e.clientX, e.clientY, current.head);
     store.getState().setSelection(e.shiftKey ? { anchor: current.anchor, head: at } : caretAt(at));
     inputRef.current?.focus();
@@ -170,7 +194,16 @@ export function DocumentPage() {
 
   return (
     <div className="kw-canvas">
-      <div className="kw-page" style={pageStyle} onMouseDown={onMouseDown} data-focused={focused}>
+      <div
+        className="kw-page"
+        style={pageStyle}
+        onMouseDown={onMouseDown}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
+        data-focused={focused}
+      >
         <textarea
           ref={inputRef}
           className="kw-input-sink"
@@ -191,6 +224,20 @@ export function DocumentPage() {
           }}
           onChange={() => {
             if (!composingRef.current) commitInput();
+          }}
+          onCopy={(e) => {
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', selectedText(store.getState().history.present));
+          }}
+          onCut={(e) => {
+            e.preventDefault();
+            e.clipboardData.setData('text/plain', selectedText(store.getState().history.present));
+            apply(deleteSelection);
+          }}
+          onPaste={(e) => {
+            e.preventDefault();
+            const text = e.clipboardData.getData('text/plain');
+            if (text !== '') apply((s) => typeText(s, text));
           }}
         />
         {section.blocks.map((block, bi) => {
@@ -259,6 +306,7 @@ export function DocumentPage() {
           );
         })}
       </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} onClose={closeMenu} />}
     </div>
   );
 }

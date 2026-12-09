@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { ConfirmCloseDialog } from './components/ConfirmCloseDialog';
+import { DocTabs } from './components/DocTabs';
 import { DocumentPage } from './components/DocumentPage';
 import { LeftPanel } from './components/LeftPanel';
 import { PageSetupDialog } from './components/PageSetupDialog';
@@ -21,6 +23,7 @@ export function App() {
     <div className="kw kw-shell">
       <TitleBar />
       <Ribbon />
+      <DocTabs />
       <div className="kw-body" data-left={leftPanel} data-right={rightPanel}>
         {leftPanel && <LeftPanel />}
         <main className="kw-main">
@@ -31,6 +34,7 @@ export function App() {
       <StatusBar />
       <ToastHost />
       {dialog === 'pageSetup' && <PageSetupDialog />}
+      {dialog === 'confirmClose' && <ConfirmCloseDialog />}
     </div>
   );
 }

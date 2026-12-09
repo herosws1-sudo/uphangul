@@ -1,8 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, ReactNode } from 'react';
 
 export type ButtonVariant = 'default' | 'primary' | 'ghost';
 
-export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
+export interface ButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'type'> {
   readonly variant?: ButtonVariant;
   /** Submit buttons must opt in explicitly; the default is a plain button. */
   readonly type?: 'button' | 'submit';

@@ -110,3 +110,48 @@ describe('panels', () => {
     expect(screen.getByRole('tabpanel').textContent).toContain('아직 연결되지 않았습니다');
   });
 });
+
+describe('document tabs and context menu', () => {
+  it('creates a tab with Ctrl+N via the + button and switches with arrow keys', () => {
+    const store = renderApp();
+    fireEvent.click(screen.getByRole('button', { name: /새 문서 \(Ctrl\+N\)/ }));
+    const tabs = screen
+      .getAllByRole('tab', { selected: undefined })
+      .filter((t) => t.id.startsWith('kw-doctab'));
+    expect(tabs).toHaveLength(2);
+    expect(store.getState().tabs.map((t) => t.title)).toEqual(['새 문서', '새 문서 2']);
+    fireEvent.keyDown(screen.getByRole('tab', { name: '새 문서 2' }), { key: 'ArrowLeft' });
+    expect(store.getState().activeTab).toBe(store.getState().tabs[0]?.id);
+  });
+
+  it('shows a confirmation before closing a modified document', () => {
+    const store = renderApp();
+    act(() => {
+      store
+        .getState()
+        .setSelection({
+          anchor: { section: 0, block: 0, offset: 0 },
+          head: { section: 0, block: 0, offset: 2 },
+        });
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: '진하게' })[0] as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: '새 문서 닫기' }));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(store.getState().tabs).toHaveLength(1);
+    expect(store.getState().isModified()).toBe(true);
+  });
+
+  it('opens the context menu on right click with cut/copy disabled without a range', () => {
+    renderApp();
+    fireEvent.contextMenu(document.querySelector('.kw-page') as HTMLElement, { clientX: 400, clientY: 300 });
+    const menu = screen.getByRole('menu', { name: '문맥 메뉴' });
+    expect(
+      within(menu)
+        .getByRole('menuitem', { name: /잘라내기/ })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '문맥 메뉴' })).toBeNull();
+  });
+});
