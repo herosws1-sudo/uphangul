@@ -115,9 +115,7 @@ describe('document tabs and context menu', () => {
   it('creates a tab with Ctrl+N via the + button and switches with arrow keys', () => {
     const store = renderApp();
     fireEvent.click(screen.getByRole('button', { name: /새 문서 \(Ctrl\+N\)/ }));
-    const tabs = screen
-      .getAllByRole('tab', { selected: undefined })
-      .filter((t) => t.id.startsWith('kw-doctab'));
+    const tabs = screen.getAllByRole('tab').filter((t) => t.id.startsWith('kw-doctab'));
     expect(tabs).toHaveLength(2);
     expect(store.getState().tabs.map((t) => t.title)).toEqual(['새 문서', '새 문서 2']);
     fireEvent.keyDown(screen.getByRole('tab', { name: '새 문서 2' }), { key: 'ArrowLeft' });
@@ -127,12 +125,10 @@ describe('document tabs and context menu', () => {
   it('shows a confirmation before closing a modified document', () => {
     const store = renderApp();
     act(() => {
-      store
-        .getState()
-        .setSelection({
-          anchor: { section: 0, block: 0, offset: 0 },
-          head: { section: 0, block: 0, offset: 2 },
-        });
+      store.getState().setSelection({
+        anchor: { section: 0, block: 0, offset: 0 },
+        head: { section: 0, block: 0, offset: 2 },
+      });
     });
     fireEvent.click(screen.getAllByRole('button', { name: '진하게' })[0] as HTMLElement);
     fireEvent.click(screen.getByRole('button', { name: '새 문서 닫기' }));
