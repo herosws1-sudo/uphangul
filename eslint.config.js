@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/dist-types/**',
       '**/node_modules/**',
       '**/src-tauri/target/**',
+      '**/src-tauri/gen/**',
       'coverage/**',
     ],
   },
