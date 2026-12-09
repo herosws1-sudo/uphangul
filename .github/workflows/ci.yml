@@ -80,6 +80,7 @@ jobs:
       - run: cargo clippy --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
       - run: pnpm --filter @kword/desktop tauri build
+      - run: pwsh scripts/windows-install-smoke.ps1 -BundleDir apps/desktop/src-tauri/target/release/bundle
       - uses: actions/upload-artifact@v7
         with:
           name: k-word-ai-windows-unsigned
